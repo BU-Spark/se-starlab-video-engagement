@@ -393,6 +393,38 @@ export function referencedPaths(
   );
 }
 
+/**
+ * How long a study stays on the tablet after it is saved, activated or run.
+ * Must match the interval in supabase/migrations/20261130000100_study_activation.sql.
+ */
+export const ACTIVE_DAYS = 7;
+
+/** The active_until a save or the Activate button writes. */
+export function activeUntil(now = new Date()): string {
+  return new Date(now.getTime() + ACTIVE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+}
+
+/** Whether the tablet shows the study: active_until is in the future. */
+export function isActive(activeUntilIso: string | null | undefined, now = new Date()): boolean {
+  return !!activeUntilIso && new Date(activeUntilIso).getTime() > now.getTime();
+}
+
+/**
+ * The study list's line about one study's videos on the tablets, from the tablets' reports for it:
+ * "5 of 8 videos downloaded", or one count per tablet when there are several.
+ */
+export function downloadSummary(reports: { videos_ready: number; videos_total: number }[]): string {
+  if (!reports.length) return 'No tablet has downloaded it yet';
+  if (reports.every((r) => r.videos_total === 0)) return 'No videos to download';
+  if (reports.length === 1) return reports[0].videos_ready + ' of ' + reports[0].videos_total + ' videos downloaded';
+  return (
+    reports.length +
+    ' tablets: ' +
+    reports.map((r) => r.videos_ready + '/' + r.videos_total).join(' · ') +
+    ' videos downloaded'
+  );
+}
+
 /** "<name> (copy)", or "(copy 2)", "(copy 3)"… when that name is taken. */
 export function copyName(name: string, existingNames: string[]): string {
   const taken = new Set(existingNames);
@@ -431,6 +463,8 @@ export function copyStudyRows(
   };
   delete studyCopy.created_at;
   delete studyCopy.updated_at;
+  // The copy starts its own 7 days (database default), even when the original is inactive.
+  delete studyCopy.active_until;
   const blockCopies = [...blocks]
     .sort((a, b) => a.position - b.position)
     .map((block, index) => {

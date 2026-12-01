@@ -20,6 +20,7 @@ const study: StudyRow = {
   allow_pausing: false,
   audio_record: false,
   camera_record: false,
+  active_until: NOW,
   created_at: NOW,
   updated_at: NOW,
 };

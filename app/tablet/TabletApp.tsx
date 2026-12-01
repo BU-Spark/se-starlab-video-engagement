@@ -6,6 +6,7 @@ import { useKiosk, useLocalStorage } from '@/app/hooks';
 import { studyRepository, type StudySummary } from '@/app/utils/studies';
 import { orderBlocks } from '@/app/utils/runner';
 import { preloadStudy, releaseMedia, type MediaMap, type PreloadProgress } from '@/app/utils/preload/preloadStudy';
+import { keepMediaStored } from '@/app/utils/preload/mediaStore';
 import {
   checkRecordingPermission,
   deleteRecording,
@@ -22,15 +23,19 @@ import { CompletionScreen, type UploadStatus } from '../components/CompletionScr
 import { ResearcherExit } from '../components/ResearcherExit';
 import { tabletStyles } from '../components/TabletScreen';
 import { StudySession } from './StudySession';
+import { useMediaSync } from './useMediaSync';
 import styles from './tablet.module.css';
 
 const PENDING_RUNS_KEY = 'pending-runs';
 const RESEARCHER_PIN = process.env.NEXT_PUBLIC_RESEARCHER_PIN ?? '0000';
 const EMPTY_PROGRESS: PreloadProgress = { loadedBytes: 0, totalBytes: 0, filesDone: 0, filesTotal: 0 };
+/** A study that reaches the end of its active week leaves the list within this time. */
+const REFRESH_MS = 10 * 60 * 1000;
 
 type Phase =
   | { name: 'select' }
-  | { name: 'loading'; studyId: string; studyName: string }
+  /** `study` is set when every file is already on the tablet: no server request and no download screen. */
+  | { name: 'loading'; studyId: string; studyName: string; study?: Study }
   | { name: 'participant'; study: Study; media: MediaMap }
   | {
       name: 'running';
@@ -53,6 +58,8 @@ export function TabletApp() {
   const [studies, setStudies] = useState<StudySummary[]>([]);
   const [studiesLoading, setStudiesLoading] = useState(true);
   const [studiesError, setStudiesError] = useState<string | null>(null);
+  // Background downloads wait for the first list: before it, `studies` is empty but means "unknown".
+  const [studiesLoaded, setStudiesLoaded] = useState(false);
   const [progress, setProgress] = useState<PreloadProgress>(EMPTY_PROGRESS);
   const [preloadError, setPreloadError] = useState<string | null>(null);
   const [preloadAttempt, setPreloadAttempt] = useState(0);
@@ -95,6 +102,7 @@ export function TabletApp() {
     setStudiesError(null);
     try {
       setStudies(await studyRepository.listStudies());
+      setStudiesLoaded(true);
     } catch (error) {
       setStudiesError(error instanceof Error ? error.message : 'Could not load studies');
     } finally {
@@ -105,9 +113,13 @@ export function TabletApp() {
   const pendingAtStartup = useRef(pendingRuns);
   useEffect(() => {
     loadStudies();
+    keepMediaStored();
     // Retry uploads left over from earlier sessions (e.g. the Wi-Fi was down).
     if (pendingAtStartup.current.length > 0) uploadRuns(pendingAtStartup.current);
   }, [loadStudies, uploadRuns]);
+
+  // A save, Activate or Deactivate on the researcher website reloads the list (and so the downloads) right away.
+  useEffect(() => studyRepository.watchStudies?.(loadStudies), [loadStudies]);
 
   // Studies created or deleted on the researcher website show up when the tablet screen comes back into view.
   const onSelectScreen = phase.name === 'select';
@@ -118,20 +130,27 @@ export function TabletApp() {
     };
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
+    const timer = setInterval(refresh, REFRESH_MS);
     return () => {
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('focus', refresh);
+      clearInterval(timer);
     };
   }, [onSelectScreen, loadStudies]);
 
+  // ---- Background downloads: the listed studies' videos wait on the tablet before anyone picks them. ----
+  const synced = useMediaSync(studies, onSelectScreen && studiesLoaded);
+
   // ---- Preloading ----
   const loadingStudyId = phase.name === 'loading' ? phase.studyId : null;
+  const downloadedStudy = phase.name === 'loading' ? (phase.study ?? null) : null;
   useEffect(() => {
     if (!loadingStudyId) return;
     const controller = new AbortController();
     (async () => {
       try {
-        const study = await studyRepository.getStudy(loadingStudyId);
+        // A downloaded study's files are read from the tablet; preloadStudy only downloads what is missing.
+        const study = downloadedStudy ?? (await studyRepository.getStudy(loadingStudyId));
         const media = await preloadStudy(study, setProgress, controller.signal);
         if (controller.signal.aborted) {
           releaseMedia(media);
@@ -159,12 +178,19 @@ export function TabletApp() {
       }
     })();
     return () => controller.abort();
-  }, [loadingStudyId, preloadAttempt]);
+  }, [loadingStudyId, downloadedStudy, preloadAttempt]);
 
   const selectStudy = (studyId: string) => {
     setProgress(EMPTY_PROGRESS);
     setPreloadError(null);
-    setPhase({ name: 'loading', studyId, studyName: studies.find((s) => s.id === studyId)?.name ?? '' });
+    const media = synced.status[studyId];
+    const downloaded = media && media.ready >= media.total ? synced.studies[studyId] : undefined;
+    setPhase({
+      name: 'loading',
+      studyId,
+      studyName: studies.find((s) => s.id === studyId)?.name ?? '',
+      study: downloaded,
+    });
   };
 
   // ---- Recording: started with the session, stopped when the last block is swiped away. ----
@@ -244,19 +270,21 @@ export function TabletApp() {
   return (
     <main className={styles.root}>
       <div className={styles.frame}>
-        {phase.name === 'select' && (
+        {/* A downloaded study keeps the list on screen for the moment it takes to open its files. */}
+        {(phase.name === 'select' || (phase.name === 'loading' && phase.study && !preloadError)) && (
           <StudySelectScreen
             studies={studies}
             loading={studiesLoading}
             error={studiesError}
             pendingUploads={pendingRuns.length}
+            mediaStatus={synced.status}
             onSelect={selectStudy}
             onReload={loadStudies}
             deviceCheckHref="/tablet/check"
           />
         )}
 
-        {phase.name === 'loading' && (
+        {phase.name === 'loading' && (!phase.study || preloadError) && (
           <PreloadScreen
             studyName={phase.studyName}
             progress={progress}
@@ -264,6 +292,8 @@ export function TabletApp() {
             onRetry={() => {
               setPreloadError(null);
               setProgress(EMPTY_PROGRESS);
+              // A file missing from the tablet needs fresh download links: ask the server for the study again.
+              if (phase.study) setPhase({ ...phase, study: undefined });
               setPreloadAttempt((n) => n + 1);
             }}
             onCancel={backToStudies}

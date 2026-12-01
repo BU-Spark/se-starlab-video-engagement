@@ -26,11 +26,16 @@ export interface StudyRow {
   allow_pausing: boolean;
   audio_record: boolean;
   camera_record: boolean;
+  /** The study is on the tablet while this is in the future; null means deactivated. */
+  active_until: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export type StudyInsert = Omit<StudyRow, 'created_at' | 'updated_at'>;
+/** active_until may be left out: the database default makes a new study active for 7 days. */
+export type StudyInsert = Omit<StudyRow, 'created_at' | 'updated_at' | 'active_until'> & {
+  active_until?: string | null;
+};
 
 /** public.blocks */
 export interface BlockRow {
