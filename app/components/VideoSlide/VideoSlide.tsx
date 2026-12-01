@@ -207,7 +207,7 @@ export const VideoSlide = ({
   return (
     <div className={styles.slide} onClick={(e) => togglePause(e.timeStamp)}>
       <div className={styles.stage}>
-        <div className={styles.frame}>
+        <div className={clsx(styles.frame, active && commentsOpen && styles.commentsOpen)}>
           <video
             ref={videoRef}
             className={styles.video}

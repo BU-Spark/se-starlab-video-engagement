@@ -6,8 +6,16 @@ import styles from './CommentSheet.module.css';
 
 const AVATAR_COLORS = ['#fe2c55', '#2f7cf6', '#2fb84f', '#8e44ad', '#f39c12', '#16a085'];
 
-// Swipes and wheel scrolls anywhere on the panel move between blocks, as over the video, except on a
-// comment list long enough to scroll: those scroll the list. Taps on the panel never pause the video.
+/** Movement before a touch counts as a drag rather than a tap. */
+const TAP_SLOP_PX = 8;
+/** A downward drag this long closes the panel… */
+const CLOSE_DISTANCE_PX = 80;
+/** …and so does a quick flick down (px per ms) of at least FLICK_MIN_PX. */
+const CLOSE_FLICK_VELOCITY = 0.5;
+const FLICK_MIN_PX = 30;
+
+// While the comments are open the participant stays on this video: touches, swipes, wheel scrolls and taps
+// never reach the session (no swipe to another block, no tap-to-pause). Closing comes first.
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
 /** 1234 → "1,234"; 12500 → "12.5K", as on TikTok/Reels. */
@@ -17,12 +25,32 @@ export function formatLikes(likes: number): string {
   return +(likes / 1_000_000).toFixed(1) + 'M';
 }
 
-/** TikTok/Reels-style panel over the lower part of the video with the researcher-written comments. Read-only. */
+interface Drag {
+  pointerId: number;
+  y: number;
+  t: number;
+  /** The touch started on a comment list long enough to scroll */
+  inList: boolean;
+  listScrollTop: number;
+  /** Decided once the finger has moved past TAP_SLOP_PX */
+  mode: 'pending' | 'scroll' | 'close' | 'none';
+}
+
+/**
+ * Comments panel in the lower 60% of the video frame, with the researcher-written comments (read-only).
+ * The video shrinks into the space above it (see VideoSlide). It closes with the close button, a tap on the
+ * video above it, or a swipe down (on a long list, once the list is scrolled back to the top).
+ */
 export const CommentSheet = ({ comments, onClose }: CommentSheetProps) => {
   const heading = comments.length === 1 ? '1 comment' : `${comments.length} comments`;
   const listRef = useRef<HTMLUListElement>(null);
-  // Whether the list is taller than the panel; only then do its swipes scroll it instead of the session.
+  // Whether the list is taller than the panel; only then does dragging on it scroll it.
   const [scrollable, setScrollable] = useState(false);
+  // How far the panel follows the finger down while it is being swiped closed.
+  const [offset, setOffset] = useState(0);
+  const drag = useRef<Drag | null>(null);
+  // A drag ends with a click on the element under the finger; that click must not count as a tap.
+  const dragged = useRef(false);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -35,48 +63,86 @@ export const CommentSheet = ({ comments, onClose }: CommentSheetProps) => {
     return () => observer.disconnect();
   }, [comments]);
 
-  // A long list scrolls by dragging, done here rather than by the browser: the tablet screen turns off the
-  // browser's own touch scrolling (touch-action: none) so its swipes stay under the app's control.
-  const drag = useRef<{ pointerId: number; y: number; scrollTop: number } | null>(null);
-  const keepInList = scrollable
-    ? {
-        onPointerDown: (e: PointerEvent<HTMLUListElement>) => {
-          stop(e);
-          if (e.isPrimary === false) return; // a second finger
-          drag.current = { pointerId: e.pointerId, y: e.clientY, scrollTop: e.currentTarget.scrollTop };
-        },
-        onPointerMove: (e: PointerEvent<HTMLUListElement>) => {
-          stop(e);
-          const start = drag.current;
-          if (!start || start.pointerId !== e.pointerId) return;
-          e.currentTarget.scrollTop = start.scrollTop - (e.clientY - start.y);
-        },
-        onPointerUp: (e: PointerEvent<HTMLUListElement>) => {
-          stop(e);
-          drag.current = null;
-        },
-        onPointerCancel: (e: PointerEvent<HTMLUListElement>) => {
-          stop(e);
-          drag.current = null;
-        },
-        onPointerLeave: () => {
-          drag.current = null;
-        },
-        onWheel: stop,
-      }
-    : {};
+  // Gestures are handled here rather than by the browser: the tablet screen turns off the browser's own
+  // touch scrolling (touch-action: none), so a long list is scrolled by moving it with the finger too.
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    stop(e);
+    if (e.isPrimary === false) return; // a second finger
+    const list = listRef.current;
+    const inList = scrollable && !!list && list.contains(e.target as Node);
+    drag.current = {
+      pointerId: e.pointerId,
+      y: e.clientY,
+      t: e.timeStamp,
+      inList,
+      listScrollTop: list?.scrollTop ?? 0,
+      mode: 'pending',
+    };
+    dragged.current = false;
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    stop(e);
+    const d = drag.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dy = e.clientY - d.y;
+    if (d.mode === 'pending') {
+      if (Math.abs(dy) <= TAP_SLOP_PX) return;
+      // Down from the top of the list (or anywhere else on the panel or video) closes; otherwise the list scrolls.
+      d.mode = d.inList && (dy < 0 || d.listScrollTop > 0) ? 'scroll' : dy > 0 ? 'close' : 'none';
+      dragged.current = true;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    if (d.mode === 'scroll' && listRef.current) listRef.current.scrollTop = d.listScrollTop - dy;
+    if (d.mode === 'close') setOffset(Math.max(0, dy));
+  };
+
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    stop(e);
+    const d = drag.current;
+    drag.current = null;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dy = e.clientY - d.y;
+    const velocity = dy / Math.max(1, e.timeStamp - d.t);
+    if (d.mode === 'close' && (dy > CLOSE_DISTANCE_PX || (velocity > CLOSE_FLICK_VELOCITY && dy > FLICK_MIN_PX))) {
+      onClose(e.timeStamp);
+      return;
+    }
+    setOffset(0);
+  };
+
+  const onPointerCancel = (e: PointerEvent<HTMLDivElement>) => {
+    stop(e);
+    drag.current = null;
+    setOffset(0);
+  };
 
   return (
     <div
       className={styles.backdrop}
-      // A tap above the panel closes it (and does not pause the video). A swipe there is not a tap: the
-      // session moves to the next block, which closes the panel.
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onWheel={stop}
+      // A tap on the shrunken video above the panel closes it.
       onClick={(e) => {
         stop(e);
+        if (dragged.current) {
+          dragged.current = false;
+          return;
+        }
         onClose(e.timeStamp);
       }}
     >
-      <div className={styles.sheet} role="dialog" aria-label={heading} onClick={stop}>
+      <div
+        className={styles.sheet}
+        role="dialog"
+        aria-label={heading}
+        style={offset ? { transform: `translateY(${offset}px)`, transition: 'none' } : undefined}
+        onClick={stop}
+      >
+        <div className={styles.grabber} aria-hidden="true" />
         <div className={styles.header}>
           <p className={styles.heading}>{heading}</p>
           <button
@@ -96,7 +162,7 @@ export const CommentSheet = ({ comments, onClose }: CommentSheetProps) => {
         {comments.length === 0 ? (
           <p className={styles.empty}>No comments yet</p>
         ) : (
-          <ul ref={listRef} className={scrollable ? styles.scrollList : styles.list} {...keepInList}>
+          <ul ref={listRef} className={scrollable ? styles.scrollList : styles.list}>
             {comments.map((comment, i) => (
               <li key={i} className={styles.comment}>
                 <span

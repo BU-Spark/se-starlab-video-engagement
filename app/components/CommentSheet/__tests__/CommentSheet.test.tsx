@@ -45,45 +45,73 @@ describe('CommentSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('lets swipes and scrolls on a short panel reach the video, but keeps those on a scrollable list', () => {
-    const outside = { pointerDown: jest.fn(), wheel: jest.fn() };
-    const { unmount } = render(
-      <div onPointerDown={outside.pointerDown} onWheel={outside.wheel}>
+  it('keeps every swipe and scroll away from the session while open', () => {
+    const outside = { pointerDown: jest.fn(), pointerMove: jest.fn(), wheel: jest.fn(), click: jest.fn() };
+    render(
+      <div
+        onPointerDown={outside.pointerDown}
+        onPointerMove={outside.pointerMove}
+        onWheel={outside.wheel}
+        onClick={outside.click}
+      >
         <CommentSheet comments={[{ author: 'sam', text: 'So good' }]} onClose={jest.fn()} />
       </div>
     );
-    // Above the panel and on a list with nothing to scroll: both move between videos.
-    fireEvent.pointerDown(screen.getByRole('dialog').parentElement!);
-    fireEvent.pointerDown(screen.getByText('So good'));
-    fireEvent.wheel(screen.getByText('So good'));
-    expect(outside.pointerDown).toHaveBeenCalledTimes(2);
-    expect(outside.wheel).toHaveBeenCalledTimes(1);
-    unmount();
+    for (const target of [screen.getByRole('dialog').parentElement!, screen.getByText('So good')]) {
+      fireEvent.pointerDown(target);
+      fireEvent.pointerMove(target);
+      fireEvent.wheel(target);
+      fireEvent.click(target);
+    }
+    expect(outside.pointerDown).not.toHaveBeenCalled();
+    expect(outside.pointerMove).not.toHaveBeenCalled();
+    expect(outside.wheel).not.toHaveBeenCalled();
+    expect(outside.click).not.toHaveBeenCalled();
+  });
 
-    // A list taller than the panel keeps its swipes so it can scroll.
+  const drag = (target: Element, from: number, to: number, timeStamp = 1000) => {
+    fireEvent.pointerDown(target, { pointerId: 1, clientY: from, timeStamp: 0 });
+    fireEvent.pointerMove(target, { pointerId: 1, clientY: (from + to) / 2 });
+    fireEvent.pointerMove(target, { pointerId: 1, clientY: to });
+    fireEvent.pointerUp(target, { pointerId: 1, clientY: to, timeStamp });
+    fireEvent.click(target); // browsers end a mouse drag with a click
+  };
+
+  it('closes on a swipe down on the panel or the video above it, but not on a short one or a tap-sized move', () => {
+    const onClose = jest.fn();
+    render(<CommentSheet comments={[{ author: 'sam', text: 'So good' }]} onClose={onClose} />);
+    // jsdom gives every event nearly the same time, so any swipe here counts as quick: one shorter than a
+    // flick (30px) must spring back, and a tap-sized move is a tap (taps on the panel do nothing).
+    drag(screen.getByText('So good'), 300, 325);
+    drag(screen.getByText('So good'), 300, 304);
+    expect(onClose).not.toHaveBeenCalled();
+    drag(screen.getByText('So good'), 300, 500);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    drag(screen.getByRole('dialog').parentElement!, 100, 300);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    // A swipe up does nothing.
+    drag(screen.getByRole('dialog').parentElement!, 300, 100);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('on a long list, scrolls by dragging and closes on a swipe down only from the top of the list', () => {
     const scrollHeight = jest.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
     const clientHeight = jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
-    const inside = { pointerDown: jest.fn(), wheel: jest.fn() };
-    render(
-      <div onPointerDown={inside.pointerDown} onWheel={inside.wheel}>
-        <CommentSheet comments={[{ author: 'sam', text: 'Long thread' }]} onClose={jest.fn()} />
-      </div>
-    );
-    fireEvent.pointerDown(screen.getByText('Long thread'));
-    fireEvent.wheel(screen.getByText('Long thread'));
-    expect(inside.pointerDown).not.toHaveBeenCalled();
-    expect(inside.wheel).not.toHaveBeenCalled();
-    // Dragging the list scrolls it.
+    const onClose = jest.fn();
+    render(<CommentSheet comments={[{ author: 'sam', text: 'Long thread' }]} onClose={onClose} />);
     const list = screen.getByRole('list');
     let scrollTop = 0; // jsdom does no layout, so give the list a working scroll position
-    Object.defineProperty(list, 'scrollTop', { get: () => scrollTop, set: (v: number) => (scrollTop = v) });
-    fireEvent.pointerDown(list, { pointerId: 1, isPrimary: true, clientY: 500 });
-    fireEvent.pointerMove(list, { pointerId: 1, clientY: 380 });
-    fireEvent.pointerUp(list, { pointerId: 1, clientY: 380 });
+    Object.defineProperty(list, 'scrollTop', {
+      get: () => scrollTop,
+      set: (v: number) => (scrollTop = Math.max(0, v)),
+    });
+    drag(list, 500, 380); // up: scrolls down the list
     expect(list.scrollTop).toBe(120);
-    // The header is not part of the list: a swipe there still moves between videos.
-    fireEvent.pointerDown(screen.getByText('1 comment'));
-    expect(inside.pointerDown).toHaveBeenCalledTimes(1);
+    drag(list, 300, 450); // down while scrolled: scrolls back up instead of closing
+    expect(list.scrollTop).toBe(0);
+    expect(onClose).not.toHaveBeenCalled();
+    drag(list, 300, 450); // down at the top: closes
+    expect(onClose).toHaveBeenCalledTimes(1);
     scrollHeight.mockRestore();
     clientHeight.mockRestore();
   });

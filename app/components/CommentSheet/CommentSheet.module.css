@@ -1,63 +1,82 @@
-/* Covers the video frame; the panel slides up over its lower part, as on TikTok/Reels. */
+/* Covers the video frame: the video shrinks into the top 40% (VideoSlide) and the panel fills the rest. */
 .backdrop {
   position: absolute;
   inset: 0;
   z-index: 5;
   display: flex;
   align-items: flex-end;
-  background: rgba(0, 0, 0, 0.3);
-  animation: fade 0.2s ease-out;
 }
 
 .sheet {
   display: flex;
   flex-direction: column;
   width: 100%;
-  /* As tall as the comments need, up to about two thirds of the video. */
-  min-height: 30%;
-  max-height: 65%;
+  height: 60%;
   border-radius: 0.9rem 0.9rem 0 0;
   background: #1f1f1f;
   color: #fff;
   animation: slideUp 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Springs back when a swipe down is let go too early (CommentSheet.tsx moves it while dragging). */
+  transition: transform 0.2s ease-out;
+}
+
+/* The handle at the top hints that the panel can be swiped down. */
+.grabber {
+  flex: none;
+  width: 2.75rem;
+  height: 0.3rem;
+  margin: 0.5rem auto 0;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .header {
   position: relative;
   flex: none;
-  padding: 0.9rem 3rem 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 4rem;
+  padding: 0.5rem 4.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .heading {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 600;
   text-align: center;
 }
 
+/* Large and easy to hit: closing is the only way back to swiping. */
 .close {
   position: absolute;
-  top: 0.45rem;
-  right: 0.5rem;
+  top: 50%;
+  right: 0.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 3.25rem;
+  height: 3.25rem;
   padding: 0;
   border: none;
-  background: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
   color: #fff;
   cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.close:active {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .close svg {
-  width: 1.4rem;
-  height: 1.4rem;
+  width: 2rem;
+  height: 2rem;
 }
 
-/* A short list: swipes on it move between videos (the session handles them). The browser never scrolls
-   either list by touch; see .scrollList. */
+/* The browser never scrolls the list by touch (the tablet turns that off); see .scrollList. */
 .list,
 .scrollList {
   flex: 1;
@@ -146,14 +165,5 @@
   }
   to {
     transform: translateY(0);
-  }
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
