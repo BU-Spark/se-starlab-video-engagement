@@ -24,6 +24,8 @@ export const CSV_COLUMNS = [
   'swiped_back',
   'pause_count',
   'paused_ms',
+  'comment_time_ms',
+  'comments_open_ms',
   'recording_path',
   'recording_started_at',
 ] as const;
@@ -72,6 +74,8 @@ export function buildRunsCsv(
         swiped_back: view.swiped_back,
         pause_count: view.pause_count,
         paused_ms: view.paused_ms,
+        comment_time_ms: view.comment_time_ms,
+        comments_open_ms: view.comments_open_ms,
         recording_path: run.recording_path,
         recording_started_at: run.recording_started_at,
       };

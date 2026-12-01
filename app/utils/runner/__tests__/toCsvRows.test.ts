@@ -23,6 +23,8 @@ const run: RunResult = {
       videoEndAtIso: null,
       pauseCount: 0,
       pausedMs: 0,
+      commentTimeMs: null,
+      commentsOpenMs: 0,
       startedAtIso: '',
     },
     {
@@ -39,6 +41,8 @@ const run: RunResult = {
       videoEndAtIso: '2026-10-16T00:00:09.000Z',
       pauseCount: 1,
       pausedMs: 800,
+      commentTimeMs: null,
+      commentsOpenMs: 0,
       startedAtIso: '',
     },
   ],

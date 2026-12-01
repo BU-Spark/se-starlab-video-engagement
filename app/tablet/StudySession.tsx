@@ -21,8 +21,19 @@ interface StudySessionProps {
 
 /** Runs one participant through every block and reports the RunResult when the last block is swiped away. */
 export function StudySession({ study, blocks, participantId, startedAtIso, media, onComplete }: StudySessionProps) {
-  const { state, start, next, previous, pressButton, chooseBubble, videoPlaying, pauseVideo, resumeVideo } =
-    useBlockRunner(blocks);
+  const {
+    state,
+    start,
+    next,
+    previous,
+    pressButton,
+    chooseBubble,
+    videoPlaying,
+    pauseVideo,
+    resumeVideo,
+    openComments,
+    closeComments,
+  } = useBlockRunner(blocks);
   const reported = useRef(false);
   // Sound on/off carries over from one video to the next.
   const [muted, setMuted] = useState(false);
@@ -61,6 +72,9 @@ export function StudySession({ study, blocks, participantId, startedAtIso, media
             rightIconSrc={study.display.rightIcon && (media.get(study.display.rightIcon) ?? study.display.rightIcon)}
             title={block.title}
             description={block.description}
+            comments={block.comments}
+            onCommentsOpen={(at) => openComments(block.id, at)}
+            onCommentsClose={(at) => closeComments(block.id, at)}
             response={active ? (state.current?.likeDislike ?? null) : null}
             onButton={pressButton}
             onVideoStart={(at) => videoPlaying(block.id, at)}

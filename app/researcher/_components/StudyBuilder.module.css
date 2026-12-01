@@ -1435,6 +1435,64 @@ a.primaryButton {
   }
 }
 
+/* Researcher-written comments on a video block */
+.commentsHint {
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: #faf6ec;
+  color: #6f5a2c;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.commentList {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.commentColumns,
+.commentFields {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr) minmax(0, 0.55fr);
+  gap: 8px;
+}
+.commentColumns {
+  margin-right: 104px; /* the width of the row's buttons */
+  color: #8a7d93;
+  font-size: 12px;
+}
+.commentRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.commentFields {
+  flex: 1;
+  min-width: 0;
+}
+.commentFields input,
+.commentFields textarea {
+  padding: 9px 12px !important;
+}
+.commentFields textarea {
+  resize: vertical;
+  field-sizing: content;
+  min-height: 40px;
+}
+.commentActions {
+  display: flex;
+  flex: none;
+  padding-top: 4px;
+}
+@media (max-width: 620px) {
+  .commentColumns {
+    display: none;
+  }
+  .commentFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Block library: the tab and the import popup share these. */
 .blockActions {
   display: flex;

@@ -324,6 +324,7 @@ export default function RunData({ studyId }: { studyId: string }) {
                                         <th scope="col">Video start</th>
                                         <th scope="col">Video end</th>
                                         <th scope="col">Paused</th>
+                                        <th scope="col">Comments</th>
                                       </tr>
                                     </thead>
                                     <tbody>
@@ -349,6 +350,15 @@ export default function RunData({ studyId }: { studyId: string }) {
                                           <td>
                                             {view.pause_count
                                               ? view.pause_count + '× · ' + formatMs(view.paused_ms)
+                                              : '—'}
+                                          </td>
+                                          <td>
+                                            {view.comment_time_ms !== null && view.comment_time_ms !== undefined
+                                              ? 'Opened at ' +
+                                                formatMs(view.comment_time_ms) +
+                                                ' · ' +
+                                                formatMs(view.comments_open_ms ?? 0) +
+                                                ' open'
                                               : '—'}
                                           </td>
                                         </tr>

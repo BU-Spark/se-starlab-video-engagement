@@ -8,8 +8,8 @@
  *   RunResult              ──toSubmitRunPayload──▶ submit_run(run jsonb)  (tablet writes)
  */
 
-import type { Block, BlockResult, RunResult, Study } from '@/app/types';
-import type { BlockRow, StudyRow, SubmitRunPayload } from '@/app/utils/supabase/database.types';
+import type { Block, BlockResult, RunResult, Study, VideoComment } from '@/app/types';
+import type { BlockRow, CommentJson, StudyRow, SubmitRunPayload } from '@/app/utils/supabase/database.types';
 
 /**
  * Storage path → downloadable URL (signed for a private bucket). Every referenced path must be present:
@@ -21,6 +21,14 @@ function urlFor(urls: MediaUrls, path: string): string {
   const url = urls[path];
   if (!url) throw new Error(`No download URL for "${path}". Check that the file exists in Storage.`);
   return url;
+}
+
+function toComment(comment: CommentJson): VideoComment {
+  return {
+    author: comment.author ?? '',
+    text: comment.text ?? '',
+    ...(typeof comment.likes === 'number' ? { likes: comment.likes } : {}),
+  };
 }
 
 function toBlock(row: BlockRow, urls: MediaUrls): Block {
@@ -35,6 +43,7 @@ function toBlock(row: BlockRow, urls: MediaUrls): Block {
         fileName: row.file_name || row.video_path.split('/').pop() || row.label,
         ...(row.title ? { title: row.title } : {}),
         ...(row.description ? { description: row.description } : {}),
+        ...(row.comments?.length ? { comments: row.comments.map(toComment) } : {}),
       };
     }
     case 'survey':
@@ -68,6 +77,7 @@ export function rowsToStudy(study: StudyRow, blocks: BlockRow[], urls: MediaUrls
       swipeUp: study.allow_swipe_back,
       responseButtons: study.show_response_buttons,
       pausing: study.allow_pausing,
+      comments: study.show_comments ?? false,
       audioRecord: study.audio_record ?? false,
       cameraRecord: study.camera_record ?? false,
     },
@@ -93,6 +103,8 @@ function toView(row: BlockResult): SubmitRunPayload['views'][number] {
     video_end_at: row.videoEndAtIso,
     pause_count: row.pauseCount,
     paused_ms: Math.round(row.pausedMs),
+    comment_time_ms: ms(row.commentTimeMs),
+    comments_open_ms: Math.round(row.commentsOpenMs),
   };
 }
 

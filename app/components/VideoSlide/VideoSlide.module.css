@@ -250,6 +250,11 @@
   height: 2.5rem;
 }
 
+.commentIcon {
+  width: 2.3rem;
+  height: 2.3rem;
+}
+
 .thumbDown {
   transform: rotate(180deg);
 }

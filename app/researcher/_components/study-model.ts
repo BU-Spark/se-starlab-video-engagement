@@ -1,4 +1,11 @@
-import type { BlockInsert, BlockRow, BlockTypeValue, StudyInsert, StudyRow } from '@/app/utils/supabase/database.types';
+import type {
+  BlockInsert,
+  BlockRow,
+  BlockTypeValue,
+  CommentJson,
+  StudyInsert,
+  StudyRow,
+} from '@/app/utils/supabase/database.types';
 
 export type BlockType = BlockTypeValue;
 
@@ -55,6 +62,8 @@ export interface StudySettings {
   right_button_icon: Media | null;
   allow_swipe_back: boolean;
   allow_pausing: boolean;
+  /** Each video gets a comments button that opens its researcher-written comments. */
+  show_comments: boolean;
   audio_record: boolean;
   camera_record: boolean;
 }
@@ -67,6 +76,14 @@ export const buttonKeys = {
 
 export type SurveyOption = TextItem;
 
+/** A researcher-written comment shown in the tablet's comments panel. `likes` is the raw input text. */
+export interface DraftComment {
+  id: string;
+  author: string;
+  text: string;
+  likes: string;
+}
+
 interface BlockBase {
   id: string;
   /** blocks.label — the stimulus name that appears in exported data. */
@@ -78,7 +95,7 @@ interface BlockBase {
 export type DraftBlock = BlockBase &
   (
     | { type: 'instructions'; body: string }
-    | { type: 'video'; media: Media | null; title: string; description: string }
+    | { type: 'video'; media: Media | null; title: string; description: string; comments: DraftComment[] }
     | { type: 'survey'; prompt: string; options: SurveyOption[] }
   );
 
@@ -116,6 +133,7 @@ export function createStudy(): StudyDraft {
       allow_swipe_back: false,
       // Participants can tap the video to pause it unless the researcher turns this off.
       allow_pausing: true,
+      show_comments: false,
       audio_record: false,
       camera_record: false,
     },
@@ -139,10 +157,14 @@ export function isGeneratedLabel(label: string, type: BlockType): boolean {
   return !label.trim() || new RegExp('^' + labelPrefix[type] + '\\d+$').test(label);
 }
 
+export function createComment(): DraftComment {
+  return { id: createId(), author: '', text: '', likes: '' };
+}
+
 export function createBlock(type: BlockType, existing: DraftBlock[] = []): DraftBlock {
   const base = { id: createId(), label: defaultLabel(type, existing), random_group: '' };
   if (type === 'instructions') return { ...base, type, body: '' };
-  if (type === 'video') return { ...base, type, media: null, title: '', description: '' };
+  if (type === 'video') return { ...base, type, media: null, title: '', description: '', comments: [] };
   return {
     ...base,
     type,
@@ -180,7 +202,13 @@ export function duplicateBlock(
     original.type === 'survey'
       ? { ...original, id: createId(), label, options: original.options.map((o) => ({ ...o, id: createId() })) }
       : original.type === 'video'
-        ? { ...original, id: createId(), label, media: original.media && copyMedia(original.media) }
+        ? {
+            ...original,
+            id: createId(),
+            label,
+            media: original.media && copyMedia(original.media),
+            comments: original.comments.map((c) => ({ ...c, id: createId() })),
+          }
         : { ...original, id: createId(), label };
   return { blocks: [...blocks.slice(0, index + 1), copy, ...blocks.slice(index + 1)], copy };
 }
@@ -196,6 +224,8 @@ export function moveBlockTo(blocks: DraftBlock[], id: string, toIndex: number): 
   next.splice(to, 0, moved);
   return next;
 }
+
+const LIKES_PATTERN = /^\d{1,9}$/;
 
 export function validateStudy(draft: StudyDraft): ValidationErrors {
   const errors: ValidationErrors = {};
@@ -239,6 +269,14 @@ export function validateStudy(draft: StudyDraft): ValidationErrors {
           block.media.status === 'error'
             ? 'This video cannot be played. Choose another file.'
             : 'Wait for the video preview to load.';
+      // Checked even while comments are off, so the saved comments stay valid if they are switched on.
+      for (const comment of block.comments) {
+        if (!comment.author.trim()) errors[comment.id + '.author'] = 'Enter a name.';
+        if (!comment.text.trim()) errors[comment.id + '.text'] = 'Enter the comment text.';
+        if (comment.likes.trim() && !LIKES_PATTERN.test(comment.likes.trim().replace(/,/g, ''))) {
+          errors[comment.id + '.likes'] = 'Use a whole number, or leave blank to hide likes.';
+        }
+      }
     }
     if (block.type === 'survey') {
       if (!block.prompt.trim()) errors[block.id + '.prompt'] = 'Enter a survey question.';
@@ -316,6 +354,16 @@ export function plannedCopies(draft: StudyDraft, studyId: string): { media: Stor
 
 const blankToNull = (value: string) => value.trim() || null;
 
+function commentsToJson(comments: DraftComment[]): CommentJson[] | null {
+  if (!comments.length) return null;
+  return comments.map((comment) => {
+    const json: CommentJson = { author: comment.author.trim(), text: comment.text.trim() };
+    const likes = comment.likes.trim().replace(/,/g, '');
+    if (likes) json.likes = Number(likes);
+    return json;
+  });
+}
+
 /**
  * Maps the editor state onto public.studies / public.blocks rows.
  * `uploadedPaths` maps LocalMedia.id → Storage object path and must cover every local file
@@ -347,6 +395,7 @@ export function toStudyRows(
     right_button_icon_path: s.right_button_icon ? pathOf(s.right_button_icon) : null,
     allow_swipe_back: s.allow_swipe_back,
     allow_pausing: s.allow_pausing,
+    show_comments: s.show_comments,
     audio_record: s.audio_record,
     camera_record: s.camera_record,
   };
@@ -364,6 +413,7 @@ export function toStudyRows(
       file_name: null,
       title: null,
       description: null,
+      comments: null,
       prompt: null,
       options: null,
     };
@@ -373,6 +423,7 @@ export function toStudyRows(
       row.file_name = mediaName(block.media!);
       row.title = blankToNull(block.title);
       row.description = blankToNull(block.description);
+      row.comments = commentsToJson(block.comments);
     }
     if (block.type === 'survey') {
       row.prompt = block.prompt.trim();
@@ -508,6 +559,12 @@ function blockFromRow(row: BlockRow, stored: ReturnType<typeof storedMedia>): Dr
       media: stored(row.video_path, row.file_name),
       title: row.title ?? '',
       description: row.description ?? '',
+      comments: (row.comments ?? []).map((comment) => ({
+        id: createId(),
+        author: comment.author ?? '',
+        text: comment.text ?? '',
+        likes: typeof comment.likes === 'number' ? String(comment.likes) : '',
+      })),
     };
   }
   if (row.type === 'survey') {
@@ -572,6 +629,7 @@ export function fromStudyRows(
       right_button_icon: stored(study.right_button_icon_path),
       allow_swipe_back: study.allow_swipe_back,
       allow_pausing: study.allow_pausing,
+      show_comments: study.show_comments ?? false,
       audio_record: study.audio_record ?? false,
       camera_record: study.camera_record ?? false,
     },

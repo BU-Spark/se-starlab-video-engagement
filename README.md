@@ -41,10 +41,14 @@ On the studies list, select **Create new**.
      an earlier video, and can tap to pause.
    - **Response buttons:** the like / dislike buttons beside each video. You can change their labels or icons, or
      turn them off.
+   - **Comments:** a comments button beside each video. Tapping it opens a panel with comments you write for that
+     video (see Video below). Participants can only read them. Turn it off to hide the button.
    - **Recording:** optionally record the participant's audio and/or camera for the whole session.
 3. **Add blocks.** A study is a list of blocks, shown one per screen:
    - **Instructions:** text the participant reads.
-   - **Video:** a video file from your computer, with an optional caption.
+   - **Video:** a video file from your computer, with an optional caption. With **Comments** on, add the comments
+     participants see under **Add comment**: a name, the comment, and an optional like count (leave it blank to hide
+     it). The data shows when each participant first opened a video's comments and how long they kept them open.
    - **Survey:** a question with two or more answer options.
 
    Every block needs a **label**. It identifies that block in the downloaded data. Blocks appear as small cards, three

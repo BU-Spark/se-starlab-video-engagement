@@ -16,6 +16,7 @@ import ResearcherShell from './ResearcherShell';
 import {
   buttonKeys,
   createBlock,
+  createComment,
   createId,
   createStudy,
   isGeneratedLabel,
@@ -30,6 +31,7 @@ import {
   type BlockType,
   type ButtonSide,
   type DraftBlock,
+  type DraftComment,
   type Media,
   type RandomizationMode,
   type StudyDraft,
@@ -402,7 +404,8 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
   function belongsToBlock(block: DraftBlock, key: string) {
     return (
       key.startsWith(block.id + '.') ||
-      (block.type === 'survey' && block.options.some((option) => key.startsWith(option.id + '.')))
+      (block.type === 'survey' && block.options.some((option) => key.startsWith(option.id + '.'))) ||
+      (block.type === 'video' && block.comments.some((comment) => key.startsWith(comment.id + '.')))
     );
   }
 
@@ -483,6 +486,11 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
               )}
               <span className={styles.tileMeta}>{mediaName(block.media)}</span>
               {block.title.trim() && <span className={styles.tileText}>{block.title.trim()}</span>}
+              {draft.settings.show_comments && (
+                <span className={styles.tileMeta}>
+                  {block.comments.length === 1 ? '1 comment' : block.comments.length + ' comments'}
+                </span>
+              )}
             </>
           ) : (
             <span className={styles.tileText}>No video chosen yet</span>
@@ -666,6 +674,7 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                 />
               </div>
             </div>
+            {commentsEditor(block, index)}
           </>
         )}
 
@@ -752,6 +761,143 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
           </>
         )}
       </div>
+    );
+  }
+
+  /** The researcher-written comments of a video block: a name, the comment and an optional like count each. */
+  function commentsEditor(block: Extract<DraftBlock, { type: 'video' }>, index: number) {
+    const setComments = (change: (comments: DraftComment[]) => DraftComment[]) =>
+      updateBlock(block.id, (b) => (b.type === 'video' ? { ...b, comments: change(b.comments) } : b));
+    return (
+      <>
+        <div className={styles.optionsHeading}>
+          <span className={styles.fieldLabel} id={block.id + '-comments-label'}>
+            Comments
+          </span>
+        </div>
+        {!draft.settings.show_comments && (
+          <p className={styles.commentsHint}>
+            Comments are off for this study, so participants won&apos;t see these. Turn on <strong>Comments</strong>{' '}
+            under Controls in the study settings.
+          </p>
+        )}
+        {block.comments.length > 0 && (
+          <div className={styles.commentList} role="group" aria-labelledby={block.id + '-comments-label'}>
+            <div className={styles.commentColumns} aria-hidden="true">
+              <span>Name</span>
+              <span>Comment</span>
+              <span>Likes</span>
+            </div>
+            {block.comments.map((comment, commentIndex) => {
+              const commentError = (key: string) => errors[comment.id + '.' + key];
+              const setComment = (change: Partial<DraftComment>) =>
+                setComments((comments) => comments.map((c) => (c.id === comment.id ? { ...c, ...change } : c)));
+              const name = 'comment ' + (commentIndex + 1) + ' for block ' + (index + 1);
+              const last = commentIndex === block.comments.length - 1;
+              return (
+                <div className={styles.commentRow} key={comment.id}>
+                  <div className={styles.commentFields}>
+                    <div className={styles.field}>
+                      <label className={styles.srOnly} htmlFor={comment.id + '-author'}>
+                        Name for {name}
+                      </label>
+                      <input
+                        id={comment.id + '-author'}
+                        value={comment.author}
+                        placeholder="e.g. maya.lee"
+                        autoComplete="off"
+                        onChange={(e) => setComment({ author: e.target.value })}
+                        aria-invalid={!!commentError('author')}
+                        aria-describedby={commentError('author') ? comment.id + '-author-error' : undefined}
+                      />
+                      <FieldError id={comment.id + '-author-error'} message={commentError('author')} />
+                    </div>
+                    <div className={styles.field}>
+                      <label className={styles.srOnly} htmlFor={comment.id + '-text'}>
+                        Text of {name}
+                      </label>
+                      <textarea
+                        id={comment.id + '-text'}
+                        rows={1}
+                        value={comment.text}
+                        placeholder="What the comment says"
+                        onChange={(e) => setComment({ text: e.target.value })}
+                        aria-invalid={!!commentError('text')}
+                        aria-describedby={commentError('text') ? comment.id + '-text-error' : undefined}
+                      />
+                      <FieldError id={comment.id + '-text-error'} message={commentError('text')} />
+                    </div>
+                    <div className={styles.field}>
+                      <label className={styles.srOnly} htmlFor={comment.id + '-likes'}>
+                        Likes for {name}
+                      </label>
+                      <input
+                        id={comment.id + '-likes'}
+                        value={comment.likes}
+                        placeholder="Optional"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        onChange={(e) => setComment({ likes: e.target.value })}
+                        aria-invalid={!!commentError('likes')}
+                        aria-describedby={commentError('likes') ? comment.id + '-likes-error' : undefined}
+                      />
+                      <FieldError id={comment.id + '-likes-error'} message={commentError('likes')} />
+                    </div>
+                  </div>
+                  <div className={styles.commentActions}>
+                    <button
+                      className={styles.iconButton}
+                      type="button"
+                      disabled={commentIndex === 0}
+                      aria-label={'Move ' + name + ' up'}
+                      onClick={() =>
+                        setComments((comments) => {
+                          const next = [...comments];
+                          [next[commentIndex - 1], next[commentIndex]] = [next[commentIndex], next[commentIndex - 1]];
+                          return next;
+                        })
+                      }
+                    >
+                      <span aria-hidden="true">↑</span>
+                    </button>
+                    <button
+                      className={styles.iconButton}
+                      type="button"
+                      disabled={last}
+                      aria-label={'Move ' + name + ' down'}
+                      onClick={() =>
+                        setComments((comments) => {
+                          const next = [...comments];
+                          [next[commentIndex], next[commentIndex + 1]] = [next[commentIndex + 1], next[commentIndex]];
+                          return next;
+                        })
+                      }
+                    >
+                      <span aria-hidden="true">↓</span>
+                    </button>
+                    <button
+                      className={styles.iconButton}
+                      type="button"
+                      aria-label={'Remove ' + name}
+                      onClick={() => setComments((comments) => comments.filter((c) => c.id !== comment.id))}
+                    >
+                      <Icon name="close" size={16} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <button
+          type="button"
+          className={styles.textButton}
+          onClick={() => setComments((comments) => [...comments, createComment()])}
+        >
+          <Icon name="plus" size={15} />
+          Add comment
+        </button>
+      </>
     );
   }
 
@@ -1035,6 +1181,11 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                     label="Tap to pause"
                     checked={draft.settings.allow_pausing}
                     onChange={() => updateSettings({ allow_pausing: !draft.settings.allow_pausing })}
+                  />
+                  <Toggle
+                    label="Comments"
+                    checked={draft.settings.show_comments}
+                    onChange={() => updateSettings({ show_comments: !draft.settings.show_comments })}
                   />
                   <h3 className={styles.subHeading}>Recording</h3>
                   <Toggle

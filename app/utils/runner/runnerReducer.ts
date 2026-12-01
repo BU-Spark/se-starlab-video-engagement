@@ -26,6 +26,12 @@ interface CurrentViewing {
   pausedMs: number;
   /** performance.now() of the pause in progress, if any */
   pausedAt: number | null;
+  /** ms from startedAt to the first opening of the comments panel */
+  commentTimeMs: number | null;
+  /** Open time of comment panel visits that already ended */
+  commentsOpenMs: number;
+  /** performance.now() when the comments panel now showing was opened, if any */
+  commentsOpenedAt: number | null;
 }
 
 export interface RunnerState {
@@ -45,7 +51,9 @@ export type RunnerAction =
   // Video events carry the block id: a late media event must not land on the block shown after it.
   | { type: 'videoPlaying'; blockId: string; iso: string }
   | { type: 'pause'; blockId: string; now: number }
-  | { type: 'resume'; blockId: string; now: number };
+  | { type: 'resume'; blockId: string; now: number }
+  | { type: 'commentsOpen'; blockId: string; now: number }
+  | { type: 'commentsClose'; blockId: string; now: number };
 
 export function createRunnerState(blocks: Block[]): RunnerState {
   return { blocks, index: 0, current: null, rows: [], finished: false };
@@ -68,6 +76,9 @@ function beginViewing(block: Block, now: number, iso: string): CurrentViewing {
     pauseCount: 0,
     pausedMs: 0,
     pausedAt: null,
+    commentTimeMs: null,
+    commentsOpenMs: 0,
+    commentsOpenedAt: null,
   };
 }
 
@@ -93,6 +104,10 @@ function finishViewing(state: RunnerState, now: number, iso: string, swipedUp: 0
       pauseCount: current.pauseCount,
       // A pause still running when the participant swipes away counts up to that moment.
       pausedMs: current.pausedMs + (current.pausedAt === null ? 0 : Math.round(now - current.pausedAt)),
+      commentTimeMs: current.commentTimeMs,
+      // Likewise a comments panel still open counts up to the moment the participant leaves.
+      commentsOpenMs:
+        current.commentsOpenMs + (current.commentsOpenedAt === null ? 0 : Math.round(now - current.commentsOpenedAt)),
       startedAtIso: current.startedAtIso,
     },
   ];
@@ -181,6 +196,32 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
           ...current,
           pausedMs: current.pausedMs + Math.round(action.now - current.pausedAt),
           pausedAt: null,
+        },
+      };
+    }
+
+    case 'commentsOpen': {
+      const { current } = state;
+      if (!current || current.blockId !== action.blockId || current.commentsOpenedAt !== null) return state;
+      return {
+        ...state,
+        current: {
+          ...current,
+          commentTimeMs: current.commentTimeMs ?? Math.round(action.now - current.startedAt),
+          commentsOpenedAt: action.now,
+        },
+      };
+    }
+
+    case 'commentsClose': {
+      const { current } = state;
+      if (!current || current.blockId !== action.blockId || current.commentsOpenedAt === null) return state;
+      return {
+        ...state,
+        current: {
+          ...current,
+          commentsOpenMs: current.commentsOpenMs + Math.round(action.now - current.commentsOpenedAt),
+          commentsOpenedAt: null,
         },
       };
     }

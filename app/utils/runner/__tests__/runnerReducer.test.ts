@@ -126,4 +126,28 @@ describe('runnerReducer', () => {
     ]);
     expect(state.rows[1]).toMatchObject({ pauseCount: 2, pausedMs: 900 });
   });
+
+  it('records when the comments panel was first opened and how long it stayed open', () => {
+    const state = run([
+      { type: 'start', now: 0, iso },
+      { type: 'next', now: 1000, iso },
+      { type: 'commentsOpen', blockId: 'b2', now: 3000 },
+      { type: 'commentsOpen', blockId: 'b2', now: 3100 }, // already open
+      { type: 'commentsClose', blockId: 'b2', now: 5000 },
+      { type: 'commentsClose', blockId: 'b2', now: 5100 }, // not open
+      { type: 'commentsOpen', blockId: 'b2', now: 7000 }, // still open when leaving
+      { type: 'next', now: 7500, iso },
+    ]);
+    expect(state.rows[0]).toMatchObject({ commentTimeMs: null, commentsOpenMs: 0 });
+    expect(state.rows[1]).toMatchObject({ commentTimeMs: 2000, commentsOpenMs: 2500 });
+  });
+
+  it('ignores comment events for a block that is no longer shown', () => {
+    const state = run([
+      { type: 'start', now: 0, iso },
+      { type: 'commentsOpen', blockId: 'b2', now: 100 },
+      { type: 'next', now: 1000, iso },
+    ]);
+    expect(state.rows[0]).toMatchObject({ commentTimeMs: null, commentsOpenMs: 0 });
+  });
 });

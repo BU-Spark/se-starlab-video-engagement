@@ -24,6 +24,8 @@ export interface StudyRow {
   right_button_icon_path: string | null;
   allow_swipe_back: boolean;
   allow_pausing: boolean;
+  /** Video blocks get a comments button that opens the block's researcher-written comments. */
+  show_comments: boolean;
   audio_record: boolean;
   camera_record: boolean;
   /** The study is on the tablet while this is in the future; null means deactivated. */
@@ -36,6 +38,13 @@ export interface StudyRow {
 export type StudyInsert = Omit<StudyRow, 'created_at' | 'updated_at' | 'active_until'> & {
   active_until?: string | null;
 };
+
+/** A researcher-written comment in blocks.comments; `likes` is left out to hide the like count. */
+export interface CommentJson {
+  author: string;
+  text: string;
+  likes?: number;
+}
 
 /** public.blocks */
 export interface BlockRow {
@@ -56,6 +65,8 @@ export interface BlockRow {
   title: string | null;
   /** Caption body (video blocks only); null hides it. */
   description: string | null;
+  /** Comments shown in the tablet's comments panel (video blocks only); null = none. */
+  comments: CommentJson[] | null;
   /** Survey question (survey blocks only). */
   prompt: string | null;
   /** Survey response bubbles in display order (survey blocks only). */
@@ -109,6 +120,10 @@ export interface BlockViewRow {
   pause_count: number;
   /** Total ms paused by those taps. */
   paused_ms: number;
+  /** ms from block start to the first time the comments panel was opened; null if never. */
+  comment_time_ms: number | null;
+  /** Total ms the comments panel stayed open. */
+  comments_open_ms: number;
 }
 
 /** Argument of public.submit_run(run jsonb): one run with its views, written atomically. */
