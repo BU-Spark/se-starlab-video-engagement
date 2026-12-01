@@ -16,7 +16,11 @@ import {
   startSessionRecording,
   type SessionRecording,
 } from '@/app/utils/recording';
+import { FACE_MODEL_URL } from '@/app/utils/gaze/constants';
+import { startFaceTracker, type FaceTracker } from '@/app/utils/gaze/faceTracker';
 import { StudySelectScreen } from '../components/StudySelectScreen';
+import { CalibrationScreen, type CalibrationResult } from '../components/CalibrationScreen';
+import { TabletScreen } from '../components/TabletScreen';
 import { PreloadScreen } from '../components/PreloadScreen';
 import { ParticipantIdScreen } from '../components/ParticipantIdScreen';
 import { CompletionScreen, type UploadStatus } from '../components/CompletionScreen';
@@ -37,6 +41,15 @@ type Phase =
   /** `study` is set when every file is already on the tablet: no server request and no download screen. */
   | { name: 'loading'; studyId: string; studyName: string; study?: Study }
   | { name: 'participant'; study: Study; media: MediaMap }
+  /** Eye-tracking studies only: the camera starts (`tracker` null until it has), then the participant follows the dot. */
+  | {
+      name: 'calibrating';
+      study: Study;
+      media: MediaMap;
+      participantId: string;
+      tracker: FaceTracker | null;
+      error: string | null;
+    }
   | {
       name: 'running';
       study: Study;
@@ -44,6 +57,7 @@ type Phase =
       blocks: Block[];
       participantId: string;
       startedAtIso: string;
+      eyeTracking: { tracker: FaceTracker; model: CalibrationResult['model']; error: number } | null;
     }
   | { name: 'done'; status: UploadStatus };
 
@@ -64,7 +78,7 @@ export function TabletApp() {
   const [preloadError, setPreloadError] = useState<string | null>(null);
   const [preloadAttempt, setPreloadAttempt] = useState(0);
   const [pendingRuns, setPendingRuns] = useLocalStorage<RunResult[]>(PENDING_RUNS_KEY, []);
-  const kiosk = useKiosk(phase.name === 'running' || phase.name === 'done');
+  const kiosk = useKiosk(phase.name === 'calibrating' || phase.name === 'running' || phase.name === 'done');
 
   // ---- Uploads: every finished run is queued on the tablet first, then sent. ----
   // Recordings wait in IndexedDB under the run's key; `fresh` holds one just recorded, in case storing it failed.
@@ -156,8 +170,11 @@ export function TabletApp() {
           releaseMedia(media);
           return;
         }
-        // Ask for camera/microphone now, while the researcher still holds the tablet.
-        const wanted = recordingWanted(study.controls);
+        // Ask for camera/microphone now, while the researcher still holds the tablet. Eye tracking needs the camera.
+        const recordingNeeds = recordingWanted(study.controls);
+        const wanted = study.controls.eyeTracking
+          ? { audio: recordingNeeds?.audio ?? false, camera: true }
+          : recordingNeeds;
         if (wanted) {
           try {
             await checkRecordingPermission(wanted);
@@ -201,10 +218,21 @@ export function TabletApp() {
   }, []);
   useEffect(() => cancelRecording, [cancelRecording]);
 
+  // ---- Eye tracking: one camera tracker from calibration to the end of the session. ----
+  const tracker = useRef<FaceTracker | null>(null);
+  const stopTracker = useCallback(() => {
+    tracker.current?.stop();
+    tracker.current = null;
+  }, []);
+  useEffect(() => stopTracker, [stopTracker]);
+
   const backToStudies = () => {
     // Leaving mid-session discards the run, so its recording goes too.
     cancelRecording();
-    if (phase.name === 'participant' || phase.name === 'running') releaseMedia(phase.media);
+    stopTracker();
+    if (phase.name === 'participant' || phase.name === 'calibrating' || phase.name === 'running') {
+      releaseMedia(phase.media);
+    }
     // Fullscreen is only for the session itself. Staying in it afterwards stopped the next
     // Participant ID box from taking typing until Esc; the next Start tap re-enters it.
     kiosk.exit();
@@ -217,7 +245,41 @@ export function TabletApp() {
     if (phase.name !== 'participant') return;
     // Called inside the Start tap, which is what lets the browser go fullscreen and play sound.
     kiosk.enter();
-    const wanted = recordingWanted(phase.study.controls);
+    if (phase.study.controls.eyeTracking) {
+      const { study, media } = phase;
+      setPhase({ name: 'calibrating', study, media, participantId, tracker: null, error: null });
+      startFaceTracker({ modelUrl: media.get(FACE_MODEL_URL) ?? FACE_MODEL_URL }).then(
+        (started) => {
+          tracker.current = started;
+          setPhase((current) => {
+            if (current.name === 'calibrating' && current.participantId === participantId) {
+              return { ...current, tracker: started };
+            }
+            started.stop(); // the researcher left meanwhile
+            return current;
+          });
+        },
+        (error) =>
+          setPhase((current) =>
+            current.name === 'calibrating'
+              ? { ...current, error: error instanceof Error ? error.message : String(error) }
+              : current
+          )
+      );
+      return;
+    }
+    beginBlocks(phase.study, phase.media, participantId, null);
+  };
+
+  /** The first block appears; the session clock and any recording start here (after calibration). */
+  const beginBlocks = (
+    study: Study,
+    media: MediaMap,
+    participantId: string,
+    eyeTracking: Extract<Phase, { name: 'running' }>['eyeTracking']
+  ) => {
+    if (!eyeTracking) stopTracker();
+    const wanted = recordingWanted(study.controls);
     recorder.current = wanted
       ? startSessionRecording(wanted).catch((error) => {
           // The session still runs; the run is uploaded without a recording.
@@ -227,11 +289,12 @@ export function TabletApp() {
       : null;
     setPhase({
       name: 'running',
-      study: phase.study,
-      media: phase.media,
+      study,
+      media,
       participantId,
-      blocks: orderBlocks(phase.study.blocks, phase.study.randomized),
+      blocks: orderBlocks(study.blocks, study.randomized),
       startedAtIso: new Date().toISOString(),
+      eyeTracking,
     });
   };
 
@@ -239,6 +302,7 @@ export function TabletApp() {
   const completeSession = useCallback(
     async (result: RunResult) => {
       if (runningMedia) releaseMedia(runningMedia);
+      stopTracker();
       setPhase({ name: 'done', status: 'uploading' });
       let run = result;
       let fresh: { key: string; blob: Blob } | undefined;
@@ -258,7 +322,7 @@ export function TabletApp() {
       const ok = await uploadRuns([run], fresh);
       setPhase({ name: 'done', status: ok ? 'saved' : 'queued' });
     },
-    [runningMedia, setPendingRuns, uploadRuns]
+    [runningMedia, setPendingRuns, uploadRuns, stopTracker]
   );
 
   const retryUploads = async () => {
@@ -304,6 +368,40 @@ export function TabletApp() {
           <ParticipantIdScreen studyName={phase.study.name} onStart={startSession} onBack={backToStudies} />
         )}
 
+        {phase.name === 'calibrating' && (
+          <>
+            {phase.tracker ? (
+              <CalibrationScreen
+                tracker={phase.tracker}
+                onDone={(result) =>
+                  beginBlocks(phase.study, phase.media, phase.participantId, {
+                    tracker: phase.tracker!,
+                    model: result.model,
+                    error: result.error,
+                  })
+                }
+                onSkip={() => beginBlocks(phase.study, phase.media, phase.participantId, null)}
+              />
+            ) : (
+              <TabletScreen title={phase.error ? 'Eye tracking could not start' : 'Starting the camera…'}>
+                {phase.error && (
+                  <>
+                    <p className={`${tabletStyles.message} ${tabletStyles.error}`}>{phase.error}</p>
+                    <button
+                      type="button"
+                      className={tabletStyles.primaryButton}
+                      onClick={() => beginBlocks(phase.study, phase.media, phase.participantId, null)}
+                    >
+                      Continue without eye tracking
+                    </button>
+                  </>
+                )}
+              </TabletScreen>
+            )}
+            <ResearcherExit pin={RESEARCHER_PIN} onExit={backToStudies} />
+          </>
+        )}
+
         {phase.name === 'running' && (
           <>
             <StudySession
@@ -313,6 +411,7 @@ export function TabletApp() {
               startedAtIso={phase.startedAtIso}
               media={phase.media}
               onComplete={completeSession}
+              eyeTracking={phase.eyeTracking}
             />
             <ResearcherExit pin={RESEARCHER_PIN} onExit={backToStudies} />
             {kiosk.lostFullscreen && (

@@ -19,6 +19,7 @@ const study: StudyRow = {
   allow_swipe_back: true,
   allow_pausing: false,
   show_comments: true,
+  eye_tracking: false,
   audio_record: false,
   camera_record: false,
   active_until: NOW,
@@ -83,6 +84,7 @@ describe('rowsToStudy', () => {
         responseButtons: true,
         pausing: false,
         comments: true,
+        eyeTracking: false,
         audioRecord: false,
         cameraRecord: false,
       },
@@ -175,6 +177,7 @@ describe('toSubmitRunPayload', () => {
       completed_at: '2026-10-29T15:04:00.000Z',
       recording_path: null,
       recording_started_at: null,
+      gaze_error: null,
       views: [
         {
           block_id: 'b2',
@@ -193,9 +196,21 @@ describe('toSubmitRunPayload', () => {
           paused_ms: 1451,
           comment_time_ms: 3200,
           comments_open_ms: 4100,
+          gaze: null,
         },
       ],
     });
+  });
+
+  it("sends eye tracking: the calibration error and each video view's gaze samples", () => {
+    const tracked: RunResult = {
+      ...run,
+      gazeError: 0.06,
+      rows: [{ ...run.rows[0], gaze: [[120, 80, 0.5, 0.25]] }],
+    };
+    const payload = toSubmitRunPayload(tracked, 'rid');
+    expect(payload.gaze_error).toBe(0.06);
+    expect(payload.views[0].gaze).toEqual([[120, 80, 0.5, 0.25]]);
   });
 });
 

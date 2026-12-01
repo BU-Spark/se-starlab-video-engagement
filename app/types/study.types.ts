@@ -27,6 +27,11 @@ export interface StudyControlSettings {
   pausing: boolean;
   /** Show a comments button beside each video that opens the video's `comments`. Omitted counts as off. */
   comments?: boolean;
+  /**
+   * Calibrate the participant's eyes with the front camera before the first block, then record where on
+   * each video they look (gaze points only; no camera images are kept). Omitted counts as off.
+   */
+  eyeTracking?: boolean;
   /** Record the microphone for the whole session (uploaded with the run) */
   audioRecord: boolean;
   /** Record the front camera for the whole session (one file with the audio when both are on) */
@@ -127,8 +132,15 @@ export interface BlockResult {
   commentTimeMs: number | null;
   /** Total ms the comments panel stayed open during this viewing */
   commentsOpenMs: number;
+  /**
+   * Video blocks with eye tracking: where on the video picture the participant looked, as
+   * [ms since block start, video position ms, x, y] with x, y 0–1 from the picture's top-left corner.
+   */
+  gaze?: GazeSample[];
   startedAtIso: string;
 }
+
+export type GazeSample = [tMs: number, videoMs: number, x: number, y: number];
 
 /** The session's audio/camera recording; the file itself is kept on the tablet until it is uploaded. */
 export interface RunRecording {
@@ -148,4 +160,6 @@ export interface RunResult {
   rows: BlockResult[];
   /** Present when the study records audio or camera and the recorder ran */
   recording?: RunRecording;
+  /** Eye tracking calibration check: mean miss in screen widths. Absent when the run had no eye tracking. */
+  gazeError?: number;
 }

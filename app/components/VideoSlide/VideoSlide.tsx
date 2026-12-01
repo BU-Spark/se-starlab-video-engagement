@@ -211,6 +211,8 @@ export const VideoSlide = ({
           <video
             ref={videoRef}
             className={styles.video}
+            // Eye tracking looks up the video on screen by this attribute (see StudySession).
+            data-active-video={active || undefined}
             src={src}
             preload="auto"
             playsInline

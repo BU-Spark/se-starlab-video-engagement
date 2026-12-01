@@ -96,6 +96,7 @@ test('maps settings onto public.studies columns', () => {
     show_comments: false,
     audio_record: false,
     camera_record: true,
+    eye_tracking: false,
   });
 });
 

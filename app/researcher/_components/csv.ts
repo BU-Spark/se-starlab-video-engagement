@@ -1,4 +1,4 @@
-import type { BlockRow, BlockViewRow, RunRow, StudyRow } from '@/app/utils/supabase/database.types';
+import type { BlockRow, BlockViewRow, GazeSampleJson, RunRow, StudyRow } from '@/app/utils/supabase/database.types';
 import { createZip, type ZipEntry } from './zip';
 
 /** Long-format export: one row per block view, every row self-describing (study, participant, run). */
@@ -28,6 +28,7 @@ export const CSV_COLUMNS = [
   'comments_open_ms',
   'recording_path',
   'recording_started_at',
+  'gaze_error',
 ] as const;
 
 type Cell = string | number | boolean | null | undefined;
@@ -78,6 +79,7 @@ export function buildRunsCsv(
         comments_open_ms: view.comments_open_ms,
         recording_path: run.recording_path,
         recording_started_at: run.recording_started_at,
+        gaze_error: run.gaze_error,
       };
       lines.push(CSV_COLUMNS.map((column) => csvCell(row[column])).join(','));
     }
@@ -86,6 +88,38 @@ export function buildRunsCsv(
 }
 
 const slug = (value: string) => value.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'study';
+
+/** Eye tracking export: one row per gaze sample of the given views. */
+export const GAZE_CSV_COLUMNS = [
+  'participant_id',
+  'run_id',
+  'gaze_error',
+  'block_label',
+  'view_order',
+  't_ms',
+  'video_ms',
+  'x',
+  'y',
+] as const;
+
+export function buildGazeCsv(
+  blocks: Pick<BlockRow, 'id' | 'label'>[],
+  runs: Pick<RunRow, 'id' | 'participant_id' | 'gaze_error'>[],
+  views: { run_id: string; block_id: string; view_order: number; gaze: GazeSampleJson[] }[]
+): string {
+  const blockById = new Map(blocks.map((block) => [block.id, block]));
+  const runById = new Map(runs.map((run) => [run.id, run]));
+  const lines = [GAZE_CSV_COLUMNS.join(',')];
+  for (const view of views) {
+    const run = runById.get(view.run_id);
+    if (!run) continue;
+    const prefix = [run.participant_id, run.id, run.gaze_error, blockById.get(view.block_id)?.label, view.view_order]
+      .map(csvCell)
+      .join(',');
+    for (const [t, videoMs, x, y] of view.gaze) lines.push(prefix + ',' + [t, videoMs, x, y].join(','));
+  }
+  return lines.join('\r\n') + '\r\n';
+}
 
 export function csvFileName(studyName: string, suffix: string): string {
   return slug(studyName) + '_' + slug(suffix) + '.csv';

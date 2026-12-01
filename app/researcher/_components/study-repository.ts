@@ -3,6 +3,7 @@ import {
   RUN_RECORDINGS_BUCKET,
   type BlockRow,
   type BlockViewRow,
+  type GazeSampleJson,
   type RunRow,
   type StudyRow,
 } from '@/app/utils/supabase/database.types';
@@ -251,16 +252,60 @@ export async function listRuns(supabase: SupabaseClient, studyId: string): Promi
   return (data ?? []) as RunRow[];
 }
 
+/** Every block_views column except gaze, which can be large and is loaded per video by listGaze. */
+const VIEW_COLUMNS = [
+  'id',
+  'run_id',
+  'block_id',
+  'view_order',
+  'stimulus',
+  'started_at',
+  'watch_time_ms',
+  'like_dislike',
+  'like_dislike_time_ms',
+  'survey_answer',
+  'survey_time_ms',
+  'video_start_at',
+  'video_end_at',
+  'swiped_back',
+  'pause_count',
+  'paused_ms',
+  'comment_time_ms',
+  'comments_open_ms',
+].join(',');
+
 export async function listBlockViews(supabase: SupabaseClient, runIds: string[]): Promise<BlockViewRow[]> {
   if (!runIds.length) return [];
   const { data, error } = await supabase
     .from('block_views')
-    .select('*')
+    .select(VIEW_COLUMNS)
     .in('run_id', runIds)
     .order('run_id')
     .order('view_order');
   fail(error, 'load block views');
-  return (data ?? []) as BlockViewRow[];
+  return (data ?? []) as unknown as BlockViewRow[];
+}
+
+export interface GazeView {
+  run_id: string;
+  block_id: string;
+  view_order: number;
+  gaze: GazeSampleJson[];
+}
+
+/** The eye-tracking samples of the given runs' views of one or more blocks (views without gaze are left out). */
+export async function listGaze(supabase: SupabaseClient, runIds: string[], blockIds: string[]): Promise<GazeView[]> {
+  if (!runIds.length || !blockIds.length) return [];
+  const { data, error } = await supabase
+    .from('block_views')
+    .select('run_id,block_id,view_order,gaze')
+    .in('run_id', runIds)
+    .in('block_id', blockIds)
+    .not('gaze', 'is', null)
+    .order('run_id')
+    .order('view_order');
+  fail(error, 'load eye tracking data');
+  return (data ?? []) as GazeView[];
 }
 
 // ---------------------------------------------------------------------------

@@ -66,6 +66,8 @@ export interface StudySettings {
   show_comments: boolean;
   audio_record: boolean;
   camera_record: boolean;
+  /** Calibrate each participant's eyes before the first block and record where on each video they look. */
+  eye_tracking: boolean;
 }
 
 export type ButtonSide = 'left' | 'right';
@@ -136,6 +138,7 @@ export function createStudy(): StudyDraft {
       show_comments: false,
       audio_record: false,
       camera_record: false,
+      eye_tracking: false,
     },
     blocks: [],
   };
@@ -398,6 +401,7 @@ export function toStudyRows(
     show_comments: s.show_comments,
     audio_record: s.audio_record,
     camera_record: s.camera_record,
+    eye_tracking: s.eye_tracking,
   };
   const blocks = draft.blocks.map((block, index): BlockInsert => {
     const row: BlockInsert = {
@@ -632,6 +636,7 @@ export function fromStudyRows(
       show_comments: study.show_comments ?? false,
       audio_record: study.audio_record ?? false,
       camera_record: study.camera_record ?? false,
+      eye_tracking: study.eye_tracking ?? false,
     },
     blocks: ordered.map((row) => blockFromRow(row, stored)),
   };

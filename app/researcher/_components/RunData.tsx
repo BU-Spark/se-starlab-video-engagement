@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import GazeHeatmap from './GazeHeatmap';
 import Icon from './Icon';
 import ResearcherShell from './ResearcherShell';
 import { buildRunsCsv, buildRunsZip, csvFileName, downloadCsv, downloadZip, zipFileName } from './csv';
@@ -376,6 +377,14 @@ export default function RunData({ studyId }: { studyId: string }) {
                 </tbody>
               </table>
             </div>
+          )}
+          {(state.loaded.study.eye_tracking || state.runs.some((run) => run.gaze_error !== null)) && (
+            <GazeHeatmap
+              supabase={supabase}
+              blocks={state.loaded.blocks}
+              runs={state.runs}
+              studyName={state.loaded.study.name}
+            />
           )}
         </>
       )}

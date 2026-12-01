@@ -78,6 +78,7 @@ export function rowsToStudy(study: StudyRow, blocks: BlockRow[], urls: MediaUrls
       responseButtons: study.show_response_buttons,
       pausing: study.allow_pausing,
       comments: study.show_comments ?? false,
+      eyeTracking: study.eye_tracking ?? false,
       audioRecord: study.audio_record ?? false,
       cameraRecord: study.camera_record ?? false,
     },
@@ -105,6 +106,7 @@ function toView(row: BlockResult): SubmitRunPayload['views'][number] {
     paused_ms: Math.round(row.pausedMs),
     comment_time_ms: ms(row.commentTimeMs),
     comments_open_ms: Math.round(row.commentsOpenMs),
+    gaze: row.gaze?.length ? row.gaze : null,
   };
 }
 
@@ -125,6 +127,7 @@ export function toSubmitRunPayload(
     completed_at: run.completedAtIso || null,
     recording_path: recordingPath,
     recording_started_at: recordingPath && run.recording ? run.recording.startedAtIso : null,
+    gaze_error: run.gazeError ?? null,
     views: run.rows.map(toView),
   };
 }

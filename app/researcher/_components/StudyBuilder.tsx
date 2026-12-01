@@ -1198,6 +1198,17 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                     checked={draft.settings.camera_record}
                     onChange={() => updateSettings({ camera_record: !draft.settings.camera_record })}
                   />
+                  <Toggle
+                    label="Eye tracking"
+                    checked={draft.settings.eye_tracking}
+                    onChange={() => updateSettings({ eye_tracking: !draft.settings.eye_tracking })}
+                  />
+                  {draft.settings.eye_tracking && (
+                    <p className={styles.settingHint}>
+                      Each participant follows a dot for about 25 seconds before the first block. Only where they look
+                      on each video is saved, not camera images. Use a tablet stand and good front lighting.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

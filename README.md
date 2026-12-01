@@ -44,6 +44,9 @@ On the studies list, select **Create new**.
    - **Comments:** a comments button beside each video. Tapping it opens a panel with comments you write for that
      video (see Video below). Participants can only read them. Turn it off to hide the button.
    - **Recording:** optionally record the participant's audio and/or camera for the whole session.
+   - **Eye tracking:** the tablet's front camera estimates where on each video the participant looks. Before the
+     first block, the participant follows a dot around the screen for about 25 seconds (calibration). Only the gaze
+     points are saved, never camera images. See [Eye tracking](#eye-tracking).
 3. **Add blocks.** A study is a list of blocks, shown one per screen:
    - **Instructions:** text the participant reads.
    - **Video:** a video file from your computer, with an optional caption. With **Comments** on, add the comments
@@ -74,7 +77,9 @@ participants saw. The one thing you can't do is remove a block that already has 
    [Set up a tablet](#5-set-up-a-tablet-once-per-device).)
 2. **Pick the study.** The app downloads all its videos first, so playback never stalls. Wait for it to finish.
    If the study records audio or video, allow the camera/microphone when asked.
-3. **Enter the Participant ID**, then hand the tablet to the participant.
+3. **Enter the Participant ID**, then hand the tablet to the participant. With eye tracking on, they first see
+   **Follow the dot**: once it says **Face found**, they tap Start and look at each dot until it moves on. If the
+   tablet could not follow their eyes well enough, they can **Try again** or **Continue without eye tracking**.
 4. The participant swipes **up** for the next screen (and **down** to go back, if the study allows it), and taps
    the buttons to respond.
 5. At the end they see **"Thank you!"**. Tap to continue: the app returns to the study list, ready for the next
@@ -95,6 +100,10 @@ On the studies list, select **View data** for a study.
 - **Download CSV** gives one spreadsheet. **Download ZIP** gives the combined spreadsheet plus one file per session.
   Both open in Excel.
 - **Recording** opens a session's audio/video, if the study recorded.
+- **Eye tracking heatmap** (studies with eye tracking): pick a video to see where participants looked, over a frame
+  you choose with the video's slider. Red is where they spent the most time. Narrow it to one participant, to runs
+  with a good calibration, or to the moment shown. **Download gaze CSV** gives every gaze point (time, video
+  position, and x/y on the picture from 0 to 1).
 
 Each spreadsheet row is one block a participant viewed, with: watch time, like/dislike and how long it took, survey
 answer and how long it took, pauses, and whether they swiped back. A block viewed twice (after swiping back) gets two
@@ -117,6 +126,24 @@ The participant app is made for **Android tablets with Google Chrome**.
    - Automatic date and time on
    - Volume fixed at one level (mark it with a label)
    - Automatic updates for Chrome and Android off during a study
+
+## Eye tracking
+
+Eye tracking uses the tablet's front camera and Google's MediaPipe face tracking, which runs on the tablet itself;
+no camera images leave it. It is much less precise than a lab eye tracker: expect it to be off by about a tenth of
+the screen. Read the heatmap as regions (top or bottom, the person's face or the captions), not exact spots.
+
+For the best results:
+
+- Put the tablet in a **stand** at eye level, about an arm's length away, and ask the participant to keep their head
+  still after calibrating.
+- Light the participant's face from the front; avoid a bright window behind them. Glasses can work; strong
+  reflections on them don't.
+- Each session stores its calibration error (shown in the heatmap's participant list and the CSV's `gaze_error`
+  column, in screen widths). Sessions above 0.1 are worth excluding.
+
+**Try it on a new tablet first:** Device check → **Eye tracking test**. Calibrate, and a circle follows where the
+tablet thinks you look, with the measured accuracy and the tracking speed (aim for 10 or more frames per second).
 
 ## 6. Before each session
 

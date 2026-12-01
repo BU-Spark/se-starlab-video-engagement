@@ -1716,3 +1716,10 @@ a.primaryButton {
   gap: 5px;
   min-width: 0;
 }
+
+.settingHint {
+  margin: 2px 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
