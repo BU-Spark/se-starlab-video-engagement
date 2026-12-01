@@ -13,7 +13,9 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 65%;
+  /* As tall as the comments need, up to about two thirds of the video. */
+  min-height: 30%;
+  max-height: 65%;
   border-radius: 0.9rem 0.9rem 0 0;
   background: #1f1f1f;
   color: #fff;
@@ -54,14 +56,23 @@
   height: 1.4rem;
 }
 
-.list {
+/* A short list: swipes on it move between videos (the session handles them). The browser never scrolls
+   either list by touch; see .scrollList. */
+.list,
+.scrollList {
   flex: 1;
+  min-height: 0;
   margin: 0;
   padding: 0 1rem 1rem;
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
-  touch-action: pan-y;
+  touch-action: none;
+}
+
+/* A list taller than the panel scrolls with the finger instead (CommentSheet.tsx moves it). */
+.scrollList {
+  cursor: grab;
 }
 
 .comment {

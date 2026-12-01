@@ -1,13 +1,13 @@
 'use client';
 
-import type { SyntheticEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent, type SyntheticEvent } from 'react';
 import { CommentSheetProps } from './CommentSheet.types';
 import styles from './CommentSheet.module.css';
 
 const AVATAR_COLORS = ['#fe2c55', '#2f7cf6', '#2fb84f', '#8e44ad', '#f39c12', '#16a085'];
 
-// Touches, scrolls and taps inside the panel scroll the comments: they must not swipe to another block
-// or pause the video. Swipes and scrolls over the video above the panel still move between blocks.
+// Swipes and wheel scrolls anywhere on the panel move between blocks, as over the video, except on a
+// comment list long enough to scroll: those scroll the list. Taps on the panel never pause the video.
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
 /** 1234 → "1,234"; 12500 → "12.5K", as on TikTok/Reels. */
@@ -20,6 +20,52 @@ export function formatLikes(likes: number): string {
 /** TikTok/Reels-style panel over the lower part of the video with the researcher-written comments. Read-only. */
 export const CommentSheet = ({ comments, onClose }: CommentSheetProps) => {
   const heading = comments.length === 1 ? '1 comment' : `${comments.length} comments`;
+  const listRef = useRef<HTMLUListElement>(null);
+  // Whether the list is taller than the panel; only then do its swipes scroll it instead of the session.
+  const [scrollable, setScrollable] = useState(false);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => setScrollable(list.scrollHeight > list.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [comments]);
+
+  // A long list scrolls by dragging, done here rather than by the browser: the tablet screen turns off the
+  // browser's own touch scrolling (touch-action: none) so its swipes stay under the app's control.
+  const drag = useRef<{ pointerId: number; y: number; scrollTop: number } | null>(null);
+  const keepInList = scrollable
+    ? {
+        onPointerDown: (e: PointerEvent<HTMLUListElement>) => {
+          stop(e);
+          if (e.isPrimary === false) return; // a second finger
+          drag.current = { pointerId: e.pointerId, y: e.clientY, scrollTop: e.currentTarget.scrollTop };
+        },
+        onPointerMove: (e: PointerEvent<HTMLUListElement>) => {
+          stop(e);
+          const start = drag.current;
+          if (!start || start.pointerId !== e.pointerId) return;
+          e.currentTarget.scrollTop = start.scrollTop - (e.clientY - start.y);
+        },
+        onPointerUp: (e: PointerEvent<HTMLUListElement>) => {
+          stop(e);
+          drag.current = null;
+        },
+        onPointerCancel: (e: PointerEvent<HTMLUListElement>) => {
+          stop(e);
+          drag.current = null;
+        },
+        onPointerLeave: () => {
+          drag.current = null;
+        },
+        onWheel: stop,
+      }
+    : {};
+
   return (
     <div
       className={styles.backdrop}
@@ -30,17 +76,7 @@ export const CommentSheet = ({ comments, onClose }: CommentSheetProps) => {
         onClose(e.timeStamp);
       }}
     >
-      <div
-        className={styles.sheet}
-        role="dialog"
-        aria-label={heading}
-        onPointerDown={stop}
-        onPointerMove={stop}
-        onPointerUp={stop}
-        onPointerCancel={stop}
-        onWheel={stop}
-        onClick={stop}
-      >
+      <div className={styles.sheet} role="dialog" aria-label={heading} onClick={stop}>
         <div className={styles.header}>
           <p className={styles.heading}>{heading}</p>
           <button
@@ -60,7 +96,7 @@ export const CommentSheet = ({ comments, onClose }: CommentSheetProps) => {
         {comments.length === 0 ? (
           <p className={styles.empty}>No comments yet</p>
         ) : (
-          <ul className={styles.list}>
+          <ul ref={listRef} className={scrollable ? styles.scrollList : styles.list} {...keepInList}>
             {comments.map((comment, i) => (
               <li key={i} className={styles.comment}>
                 <span
