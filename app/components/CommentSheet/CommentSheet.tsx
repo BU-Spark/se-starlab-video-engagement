@@ -6,7 +6,8 @@ import styles from './CommentSheet.module.css';
 
 const AVATAR_COLORS = ['#fe2c55', '#2f7cf6', '#2fb84f', '#8e44ad', '#f39c12', '#16a085'];
 
-// Touches, scrolls and taps inside the panel must not swipe to another block or pause the video.
+// Touches, scrolls and taps inside the panel scroll the comments: they must not swipe to another block
+// or pause the video. Swipes and scrolls over the video above the panel still move between blocks.
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
 /** 1234 → "1,234"; 12500 → "12.5K", as on TikTok/Reels. */
@@ -22,17 +23,24 @@ export const CommentSheet = ({ comments, onClose }: CommentSheetProps) => {
   return (
     <div
       className={styles.backdrop}
-      onPointerDown={stop}
-      onPointerMove={stop}
-      onPointerUp={stop}
-      onPointerCancel={stop}
-      onWheel={stop}
+      // A tap above the panel closes it (and does not pause the video). A swipe there is not a tap: the
+      // session moves to the next block, which closes the panel.
       onClick={(e) => {
         stop(e);
         onClose(e.timeStamp);
       }}
     >
-      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={heading} onClick={stop}>
+      <div
+        className={styles.sheet}
+        role="dialog"
+        aria-label={heading}
+        onPointerDown={stop}
+        onPointerMove={stop}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onWheel={stop}
+        onClick={stop}
+      >
         <div className={styles.header}>
           <p className={styles.heading}>{heading}</p>
           <button

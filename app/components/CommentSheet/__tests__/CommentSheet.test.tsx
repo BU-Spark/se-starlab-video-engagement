@@ -31,6 +31,24 @@ describe('CommentSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('lets swipes and scrolls above the panel reach the video, but keeps those inside the panel', () => {
+    const outside = { pointerDown: jest.fn(), wheel: jest.fn() };
+    render(
+      <div onPointerDown={outside.pointerDown} onWheel={outside.wheel}>
+        <CommentSheet comments={[{ author: 'sam', text: 'So good' }]} onClose={jest.fn()} />
+      </div>
+    );
+    const backdrop = screen.getByRole('dialog').parentElement!;
+    fireEvent.pointerDown(backdrop);
+    fireEvent.wheel(backdrop);
+    expect(outside.pointerDown).toHaveBeenCalledTimes(1);
+    expect(outside.wheel).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(screen.getByText('So good'));
+    fireEvent.wheel(screen.getByText('So good'));
+    expect(outside.pointerDown).toHaveBeenCalledTimes(1);
+    expect(outside.wheel).toHaveBeenCalledTimes(1);
+  });
+
   it('shortens large like counts', () => {
     expect(formatLikes(987)).toBe('987');
     expect(formatLikes(9876)).toBe('9,876');
