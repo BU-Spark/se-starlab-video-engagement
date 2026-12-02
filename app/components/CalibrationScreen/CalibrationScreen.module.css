@@ -1,0 +1,53 @@
+/* The whole screen, so dot positions are fractions of the screen like the gaze predictions. */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #000;
+  cursor: none;
+}
+
+/* A target the eyes can lock onto: a ring that shrinks into a small centre point. */
+.dot {
+  position: absolute;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -1.25rem 0 0 -1.25rem;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  animation: shrink 1.5s ease-in forwards;
+}
+
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0 0 -0.25rem;
+  border-radius: 50%;
+  background: #fe2c55;
+}
+
+@keyframes shrink {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0.35);
+  }
+}
+
+.faceFound,
+.faceMissing {
+  margin: 0;
+  font-weight: 600;
+}
+
+.faceFound {
+  color: #4cd964;
+}
+
+.faceMissing {
+  color: #f5a623;
+}

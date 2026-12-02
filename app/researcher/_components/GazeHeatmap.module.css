@@ -1,0 +1,81 @@
+.section {
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #e6e3e8);
+  border-radius: 12px;
+  padding: 20px 22px;
+  margin-bottom: 28px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.header h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink, #1d1b20);
+}
+
+.subtle {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted, #77757e);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 20px;
+  margin-bottom: 12px;
+}
+
+.controls > div {
+  min-width: 200px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #4a444e;
+  padding-bottom: 9px;
+}
+
+.stage {
+  display: flex;
+  justify-content: center;
+  /* Not stretched: the picture box must be exactly the video's size for the canvas to line up. */
+  align-items: center;
+  background: #111;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+/* Sized by the video itself, so the heatmap canvas covers exactly the picture. */
+.picture {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
+.video {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

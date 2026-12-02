@@ -107,6 +107,9 @@ export function DeviceCheck() {
             <button type="button" className={tabletStyles.secondaryButton} onClick={run}>
               Check again
             </button>
+            <Link href="/tablet/eyes" className={`${tabletStyles.secondaryButton} ${styles.linkButton}`}>
+              Eye tracking test
+            </Link>
             <Link href="/tablet" className={`${tabletStyles.secondaryButton} ${styles.linkButton}`}>
               Back to studies
             </Link>

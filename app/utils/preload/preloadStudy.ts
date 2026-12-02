@@ -7,6 +7,7 @@
  * Files already kept on the tablet (mediaStore) are used without downloading, and new downloads are kept.
  */
 
+import { FACE_MODEL_URL } from '@/app/utils/gaze/constants';
 import type { Study } from '@/app/types';
 import { loadMedia, mediaKey, saveMedia } from './mediaStore';
 
@@ -28,6 +29,8 @@ export function collectMediaUrls(study: Study): string[] {
   const urls = study.blocks.flatMap((block) => (block.type === 'video' ? [block.videoUrl] : []));
   if (study.display.leftIcon) urls.push(study.display.leftIcon);
   if (study.display.rightIcon) urls.push(study.display.rightIcon);
+  // Eye tracking's face model is kept on the tablet like the videos, so a session never waits for it.
+  if (study.controls.eyeTracking) urls.push(FACE_MODEL_URL);
   return [...new Set(urls)];
 }
 

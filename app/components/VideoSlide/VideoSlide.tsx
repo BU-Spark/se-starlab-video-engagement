@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
 import type { LikeDislike } from '@/app/types';
+import { CommentSheet } from '../CommentSheet';
 import { VideoSlideProps } from './VideoSlide.types';
 import styles from './VideoSlide.module.css';
 
@@ -11,6 +12,7 @@ const THUMB_FILLED =
   'M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z';
 const THUMB_OUTLINE =
   'M21 8h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2zm0 4l-3 7H9V9l4.34-4.34L12.23 10H21v2zM1 9h4v12H1z';
+const COMMENT = 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z';
 const PLAY = 'M8 5v14l11-7z';
 const PAUSE = 'M6 19h4V5H6v14zm8-14v14h4V5h-4z';
 const SOUND_ON =
@@ -39,6 +41,13 @@ export const VideoSlide = ({
   rightIconSrc,
   title,
   description,
+  comments = [],
+  onCommentsOpen,
+  onCommentsClose,
+  likedComments,
+  writtenComments,
+  onCommentLike,
+  onCommentPost,
   response,
   onButton,
   onVideoStart,
@@ -59,6 +68,7 @@ export const VideoSlide = ({
   // True while the video is paused by the participant's tap (not by swiping away).
   const tapPaused = useRef(false);
   const [paused, setPaused] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   // The session normally owns the sound settings so they carry over to the next video, as on Shorts.
   const [localMuted, setLocalMuted] = useState(false);
   const [localVolume, setLocalVolume] = useState(1);
@@ -90,6 +100,8 @@ export const VideoSlide = ({
     if (!video) return;
     if (!active) {
       tapPaused.current = false;
+      // Leaving the video closes its comments; the session already counts the open time up to the swipe.
+      setCommentsOpen(false);
       video.pause();
       video.currentTime = 0;
       return;
@@ -132,7 +144,20 @@ export const VideoSlide = ({
   };
 
   const caption = { title: title?.trim(), description: description?.trim() };
-  const hasRail = controls.responseButtons;
+  const showComments = !!controls.comments;
+  const hasRail = controls.responseButtons || showComments;
+
+  const openComments = (timeStamp: number) => {
+    if (!active || commentsOpen) return;
+    setCommentsOpen(true);
+    onCommentsOpen?.(timeStamp);
+  };
+
+  const closeComments = (timeStamp: number) => {
+    if (!commentsOpen) return;
+    setCommentsOpen(false);
+    onCommentsClose?.(timeStamp);
+  };
 
   const togglePause = (timeStamp: number) => {
     const video = videoRef.current;
@@ -186,10 +211,12 @@ export const VideoSlide = ({
   return (
     <div className={styles.slide} onClick={(e) => togglePause(e.timeStamp)}>
       <div className={styles.stage}>
-        <div className={styles.frame}>
+        <div className={clsx(styles.frame, active && commentsOpen && styles.commentsOpen)}>
           <video
             ref={videoRef}
             className={styles.video}
+            // Eye tracking looks up the video on screen by this attribute (see StudySession).
+            data-active-video={active || undefined}
             src={src}
             preload="auto"
             playsInline
@@ -292,6 +319,16 @@ export const VideoSlide = ({
               />
             </div>
           </div>
+          {active && commentsOpen && (
+            <CommentSheet
+              comments={comments}
+              onClose={closeComments}
+              likedComments={likedComments}
+              writtenComments={writtenComments}
+              onLike={onCommentLike}
+              onPost={onCommentPost}
+            />
+          )}
           {(caption.title || caption.description) && (
             <div className={styles.caption}>
               {caption.title && <p className={styles.title}>{caption.title}</p>}
@@ -302,8 +339,31 @@ export const VideoSlide = ({
         {hasRail && (
           <div className={styles.rail}>
             {/* The right_button_* settings style the Like button and the left_button_* settings the Dislike button. */}
-            {responseButton('Like', rightIconSrc)}
-            {responseButton('Dislike', leftIconSrc)}
+            {controls.responseButtons && responseButton('Like', rightIconSrc)}
+            {controls.responseButtons && responseButton('Dislike', leftIconSrc)}
+            {showComments && (
+              <button
+                type="button"
+                className={styles.responseButton}
+                aria-label={'Comments (' + comments.length + ')'}
+                aria-expanded={commentsOpen}
+                onPointerDown={(e) => {
+                  downAt.current = e.timeStamp;
+                }}
+                onClick={(e) => {
+                  e.stopPropagation(); // don't also toggle pause
+                  const at = downAt.current ?? e.timeStamp;
+                  downAt.current = null;
+                  if (commentsOpen) closeComments(at);
+                  else openComments(at);
+                }}
+              >
+                <span className={styles.circle}>
+                  <Icon path={COMMENT} className={styles.commentIcon} />
+                </span>
+                <span className={styles.buttonText}>{comments.length}</span>
+              </button>
+            )}
           </div>
         )}
       </div>
