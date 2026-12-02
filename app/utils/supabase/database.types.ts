@@ -139,9 +139,13 @@ export interface BlockViewRow {
   gaze?: GazeSampleJson[] | null;
 }
 
-/** A tap on a comment's heart. comment_number counts the video block's comments from 1, as listed in the study. */
+/**
+ * A tap on a comment's heart. comment_number counts the video block's comments from 1, as listed in the study;
+ * with own = true it counts the participant's own comments on that video from 1 instead.
+ */
 export interface CommentLikeJson {
   comment_number: number;
+  own?: boolean;
   liked: boolean;
   /** ms from block start */
   time_ms: number;

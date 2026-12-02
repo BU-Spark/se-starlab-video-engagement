@@ -59,7 +59,7 @@ export type RunnerAction =
   | { type: 'resume'; blockId: string; now: number }
   | { type: 'commentsOpen'; blockId: string; now: number }
   | { type: 'commentsClose'; blockId: string; now: number }
-  | { type: 'commentLike'; blockId: string; comment: number; liked: boolean; now: number }
+  | { type: 'commentLike'; blockId: string; comment: number; liked: boolean; own?: boolean; now: number }
   | { type: 'commentWrite'; blockId: string; text: string; now: number };
 
 export function createRunnerState(blocks: Block[]): RunnerState {
@@ -240,7 +240,12 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
     case 'commentLike': {
       const { current } = state;
       if (!current || current.blockId !== action.blockId) return state;
-      const like = { comment: action.comment, liked: action.liked, timeMs: Math.round(action.now - current.startedAt) };
+      const like: CommentLikeEvent = {
+        comment: action.comment,
+        ...(action.own ? { own: true } : {}),
+        liked: action.liked,
+        timeMs: Math.round(action.now - current.startedAt),
+      };
       return { ...state, current: { ...current, commentLikes: [...current.commentLikes, like] } };
     }
 

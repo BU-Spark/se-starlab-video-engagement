@@ -6,7 +6,7 @@ import type { FaceTracker } from '@/app/utils/gaze/faceTracker';
 import { GazeBuffer } from '@/app/utils/gaze/gazeBuffer';
 import { useGaze } from '@/app/utils/gaze/useGaze';
 import { toVideoPoint } from '@/app/utils/gaze/videoPoint';
-import type { Block, RunResult, Study } from '@/app/types';
+import type { Block, LikeDislike, RunResult, Study } from '@/app/types';
 import { useBlockRunner } from '@/app/hooks';
 import { MAX_COMMENT_LENGTH } from '@/app/utils/runner';
 import type { MediaMap } from '@/app/utils/preload/preloadStudy';
@@ -26,6 +26,14 @@ interface StudySessionProps {
   /** Present when the study tracks the eyes and this participant's calibration succeeded */
   eyeTracking?: { tracker: FaceTracker; model: GazeModel; error: number } | null;
 }
+
+/** What the participant did in one video's comments; `likedOwn` holds positions in `written`. */
+interface CommentState {
+  liked: number[];
+  likedOwn: number[];
+  written: string[];
+}
+const EMPTY_COMMENTS: CommentState = { liked: [], likedOwn: [], written: [] };
 
 /** Runs one participant through every block and reports the RunResult when the last block is swiped away. */
 export function StudySession({
@@ -58,20 +66,30 @@ export function StudySession({
   const [volume, setVolume] = useState(1);
   // What the participant did in each video's comments: kept for the whole session, so going back to a
   // video shows their likes and comments again. Only this participant ever sees their comments.
-  const [commentState, setCommentState] = useState<Record<string, { liked: number[]; written: string[] }>>({});
-  const likeCommentOn = (blockId: string, comment: number, liked: boolean, at: number) => {
+  const [commentState, setCommentState] = useState<Record<string, CommentState>>({});
+  const likeCommentOn = (blockId: string, comment: number, liked: boolean, at: number, own: boolean) => {
     setCommentState((all) => {
-      const entry = all[blockId] ?? { liked: [], written: [] };
-      const rest = entry.liked.filter((i) => i !== comment);
-      return { ...all, [blockId]: { ...entry, liked: liked ? [...rest, comment] : rest } };
+      const entry = all[blockId] ?? EMPTY_COMMENTS;
+      const key = own ? 'likedOwn' : 'liked';
+      const rest = entry[key].filter((i) => i !== comment);
+      return { ...all, [blockId]: { ...entry, [key]: liked ? [...rest, comment] : rest } };
     });
-    likeComment(blockId, comment, liked, at);
+    likeComment(blockId, comment, liked, own, at);
+  };
+
+  // A video's Like / Dislike stays shown (and locked) when the participant comes back to it later in the
+  // session, as on TikTok/Reels. The data records it on the viewing in which it was pressed.
+  const [responses, setResponses] = useState<Record<string, LikeDislike>>({});
+  const respond = (blockId: string, choice: LikeDislike, at: number) => {
+    if (responses[blockId]) return;
+    setResponses((all) => ({ ...all, [blockId]: choice }));
+    pressButton(choice, at);
   };
   const postCommentOn = (blockId: string, text: string, at: number) => {
     const clean = text.trim().slice(0, MAX_COMMENT_LENGTH);
     if (!clean) return;
     setCommentState((all) => {
-      const entry = all[blockId] ?? { liked: [], written: [] };
+      const entry = all[blockId] ?? EMPTY_COMMENTS;
       return { ...all, [blockId]: { ...entry, written: [...entry.written, clean] } };
     });
     writeComment(blockId, clean, at);
@@ -145,10 +163,11 @@ export function StudySession({
             onCommentsClose={(at) => closeComments(block.id, at)}
             likedComments={commentState[block.id]?.liked}
             writtenComments={commentState[block.id]?.written}
-            onCommentLike={(comment, liked, at) => likeCommentOn(block.id, comment, liked, at)}
+            likedWrittenComments={commentState[block.id]?.likedOwn}
+            onCommentLike={(comment, liked, at, own) => likeCommentOn(block.id, comment, liked, at, own)}
             onCommentPost={(text, at) => postCommentOn(block.id, text, at)}
-            response={active ? (state.current?.likeDislike ?? null) : null}
-            onButton={pressButton}
+            response={responses[block.id] ?? null}
+            onButton={(choice, at) => respond(block.id, choice, at)}
             onVideoStart={(at) => videoPlaying(block.id, at)}
             onPause={(at) => pauseVideo(block.id, at)}
             onResume={(at) => resumeVideo(block.id, at)}

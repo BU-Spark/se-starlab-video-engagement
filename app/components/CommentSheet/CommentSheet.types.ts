@@ -8,8 +8,13 @@ export interface CommentSheetProps {
   likedComments?: number[];
   /** Comments the participant posted on this video, oldest first; listed above the others as "You" */
   writtenComments?: string[];
-  /** The participant tapped a comment's heart; `timeStamp` is on the performance.now() clock */
-  onLike?: (comment: number, liked: boolean, timeStamp: number) => void;
+  /** Positions (in `writtenComments`) of the participant's own comments they have liked */
+  likedWrittenComments?: number[];
+  /**
+   * The participant tapped a comment's heart; `timeStamp` is on the performance.now() clock. `own` = one of
+   * their own comments, and `comment` is then its position in `writtenComments`.
+   */
+  onLike?: (comment: number, liked: boolean, timeStamp: number, own: boolean) => void;
   /** The participant posted a comment; `timeStamp` is on the performance.now() clock */
   onPost?: (text: string, timeStamp: number) => void;
 }

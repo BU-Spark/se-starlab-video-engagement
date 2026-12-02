@@ -54,7 +54,9 @@ On the studies list, select **Create new**.
    - **Video:** a video file from your computer, with an optional caption. With **Comments** on, add the comments
      participants see under **Add comment**: a name, the comment, and an optional like count (leave it blank to hide
      it). The data shows when each participant first opened a video's comments, how long they kept them open,
-     which comments they liked (numbered from 1 in the order you added them) and what they wrote, with times.
+     which comments they liked (numbered from 1 in the order you added them; "own" for likes on their own
+     comments) and what they wrote, with times. A video's like / dislike stays shown when a participant comes back
+     to it; the data records it on the viewing in which it was pressed.
    - **Survey:** a question with two or more answer options.
 
    Every block needs a **label**. It identifies that block in the downloaded data. Blocks appear as small cards, three

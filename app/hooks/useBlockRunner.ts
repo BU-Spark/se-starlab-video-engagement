@@ -55,8 +55,8 @@ function useBlockRunner(blocks: Block[]) {
   );
 
   const likeComment = useCallback(
-    (blockId: string, comment: number, liked: boolean, at = performance.now()) =>
-      dispatch({ type: 'commentLike', blockId, comment, liked, now: at }),
+    (blockId: string, comment: number, liked: boolean, own = false, at = performance.now()) =>
+      dispatch({ type: 'commentLike', blockId, comment, liked, own, now: at }),
     []
   );
   const writeComment = useCallback(

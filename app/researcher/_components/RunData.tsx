@@ -12,19 +12,20 @@ import { getStudy, getSupabase, listBlockViews, listRuns, recordingUrl, type Loa
 import styles from './StudyBuilder.module.css';
 import page from './ResearcherPages.module.css';
 
-/** The comments still liked when the participant left the video, as "#1, #3" (counted from 1, as in the study). */
+/**
+ * The comments still liked when the participant left the video, as "#1, #3" (counted from 1, as in the study);
+ * their own comments as "own #1".
+ */
 function likedCommentsText(likes: CommentLikeJson[] | null | undefined): string {
-  const liked = new Set<number>();
+  const liked = new Set<string>();
   for (const like of likes ?? []) {
-    if (like.liked) liked.add(like.comment_number);
-    else liked.delete(like.comment_number);
+    const key = (like.own ? 'own #' : '#') + like.comment_number;
+    if (like.liked) liked.add(key);
+    else liked.delete(key);
   }
-  return liked.size
-    ? [...liked]
-        .sort((a, b) => a - b)
-        .map((n) => '#' + n)
-        .join(', ')
-    : '—';
+  // The study's comments first, then the participant's own, each in number order.
+  const order = (key: string) => (key.startsWith('own') ? 100000 : 0) + Number(key.slice(key.indexOf('#') + 1));
+  return liked.size ? [...liked].sort((a, b) => order(a) - order(b)).join(', ') : '—';
 }
 
 type Filter = 'all' | 'completed' | 'incomplete';

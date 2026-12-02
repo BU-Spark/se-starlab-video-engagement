@@ -224,14 +224,20 @@ describe('comment likes and posts', () => {
         rows: [
           {
             ...run.rows[0],
-            commentLikes: [{ comment: 0, liked: true, timeMs: 900 }],
+            commentLikes: [
+              { comment: 0, liked: true, timeMs: 900 },
+              { comment: 0, own: true, liked: true, timeMs: 2500 },
+            ],
             writtenComments: [{ text: 'me too', timeMs: 2100 }],
           },
         ],
       },
       'rid'
     );
-    expect(payload.views[0].comment_likes).toEqual([{ comment_number: 1, liked: true, time_ms: 900 }]);
+    expect(payload.views[0].comment_likes).toEqual([
+      { comment_number: 1, liked: true, time_ms: 900 },
+      { comment_number: 1, own: true, liked: true, time_ms: 2500 },
+    ]);
     expect(payload.views[0].written_comments).toEqual([{ text: 'me too', time_ms: 2100 }]);
   });
 });

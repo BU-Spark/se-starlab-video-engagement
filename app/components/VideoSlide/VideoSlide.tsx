@@ -46,6 +46,7 @@ export const VideoSlide = ({
   onCommentsClose,
   likedComments,
   writtenComments,
+  likedWrittenComments,
   onCommentLike,
   onCommentPost,
   response,
@@ -145,6 +146,8 @@ export const VideoSlide = ({
 
   const caption = { title: title?.trim(), description: description?.trim() };
   const showComments = !!controls.comments;
+  // The participant's own comments count too, as on TikTok/Reels.
+  const commentCount = comments.length + (writtenComments?.length ?? 0);
   const hasRail = controls.responseButtons || showComments;
 
   const openComments = (timeStamp: number) => {
@@ -325,6 +328,7 @@ export const VideoSlide = ({
               onClose={closeComments}
               likedComments={likedComments}
               writtenComments={writtenComments}
+              likedWrittenComments={likedWrittenComments}
               onLike={onCommentLike}
               onPost={onCommentPost}
             />
@@ -345,7 +349,7 @@ export const VideoSlide = ({
               <button
                 type="button"
                 className={styles.responseButton}
-                aria-label={'Comments (' + comments.length + ')'}
+                aria-label={'Comments (' + commentCount + ')'}
                 aria-expanded={commentsOpen}
                 onPointerDown={(e) => {
                   downAt.current = e.timeStamp;
@@ -361,7 +365,7 @@ export const VideoSlide = ({
                 <span className={styles.circle}>
                   <Icon path={COMMENT} className={styles.commentIcon} />
                 </span>
-                <span className={styles.buttonText}>{comments.length}</span>
+                <span className={styles.buttonText}>{commentCount}</span>
               </button>
             )}
           </div>

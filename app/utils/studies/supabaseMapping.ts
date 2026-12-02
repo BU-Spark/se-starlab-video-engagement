@@ -107,7 +107,12 @@ function toView(row: BlockResult): SubmitRunPayload['views'][number] {
     comment_time_ms: ms(row.commentTimeMs),
     comments_open_ms: Math.round(row.commentsOpenMs),
     comment_likes: row.commentLikes?.length
-      ? row.commentLikes.map((like) => ({ comment_number: like.comment + 1, liked: like.liked, time_ms: like.timeMs }))
+      ? row.commentLikes.map((like) => ({
+          comment_number: like.comment + 1,
+          ...(like.own ? { own: true } : {}),
+          liked: like.liked,
+          time_ms: like.timeMs,
+        }))
       : null,
     written_comments: row.writtenComments?.length
       ? row.writtenComments.map((written) => ({ text: written.text, time_ms: written.timeMs }))

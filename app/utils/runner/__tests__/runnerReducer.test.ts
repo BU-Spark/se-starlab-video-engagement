@@ -148,6 +148,7 @@ describe('runnerReducer', () => {
       { type: 'next', now: 1000, iso },
       { type: 'commentLike', blockId: 'b2', comment: 0, liked: true, now: 2000 },
       { type: 'commentLike', blockId: 'b2', comment: 0, liked: false, now: 2500 },
+      { type: 'commentLike', blockId: 'b2', comment: 0, liked: true, own: true, now: 4500 },
       { type: 'commentWrite', blockId: 'b2', text: '  so true  ', now: 4000 },
       { type: 'commentWrite', blockId: 'b2', text: '   ', now: 4100 }, // blank: ignored
       { type: 'commentLike', blockId: 'b1', comment: 1, liked: true, now: 4200 }, // not shown: ignored
@@ -158,6 +159,7 @@ describe('runnerReducer', () => {
       commentLikes: [
         { comment: 0, liked: true, timeMs: 1000 },
         { comment: 0, liked: false, timeMs: 1500 },
+        { comment: 0, own: true, liked: true, timeMs: 3500 },
       ],
       writtenComments: [{ text: 'so true', timeMs: 3000 }],
     });

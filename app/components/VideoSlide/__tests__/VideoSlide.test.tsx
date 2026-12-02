@@ -243,6 +243,22 @@ describe('VideoSlide', () => {
     expect(pause).toHaveBeenCalled();
   });
 
+  it("counts the participant's own comments on the comments button", () => {
+    render(
+      <VideoSlide
+        src="/v.mp4"
+        active
+        display={display}
+        controls={{ ...controls, comments: true }}
+        comments={[{ author: 'sam', text: 'So good' }]}
+        writtenComments={['me too']}
+        response={null}
+        onButton={jest.fn()}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Comments (2)' })).toBeInTheDocument();
+  });
+
   it('shows no comments button while comments are off for the study', () => {
     render(
       <VideoSlide src="/v.mp4" active display={display} controls={controls} response={null} onButton={jest.fn()} />
