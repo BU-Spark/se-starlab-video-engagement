@@ -54,6 +54,17 @@ function useBlockRunner(blocks: Block[]) {
     []
   );
 
+  const likeComment = useCallback(
+    (blockId: string, comment: number, liked: boolean, at = performance.now()) =>
+      dispatch({ type: 'commentLike', blockId, comment, liked, now: at }),
+    []
+  );
+  const writeComment = useCallback(
+    (blockId: string, text: string, at = performance.now()) =>
+      dispatch({ type: 'commentWrite', blockId, text, now: at }),
+    []
+  );
+
   return {
     state,
     start,
@@ -66,6 +77,8 @@ function useBlockRunner(blocks: Block[]) {
     resumeVideo,
     openComments,
     closeComments,
+    likeComment,
+    writeComment,
   };
 }
 

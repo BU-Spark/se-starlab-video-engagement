@@ -196,6 +196,8 @@ describe('toSubmitRunPayload', () => {
           paused_ms: 1451,
           comment_time_ms: 3200,
           comments_open_ms: 4100,
+          comment_likes: null,
+          written_comments: null,
           gaze: null,
         },
       ],
@@ -211,6 +213,26 @@ describe('toSubmitRunPayload', () => {
     const payload = toSubmitRunPayload(tracked, 'rid');
     expect(payload.gaze_error).toBe(0.06);
     expect(payload.views[0].gaze).toEqual([[120, 80, 0.5, 0.25]]);
+  });
+});
+
+describe('comment likes and posts', () => {
+  it('numbers liked comments from 1 and sends what the participant wrote', () => {
+    const payload = toSubmitRunPayload(
+      {
+        ...run,
+        rows: [
+          {
+            ...run.rows[0],
+            commentLikes: [{ comment: 0, liked: true, timeMs: 900 }],
+            writtenComments: [{ text: 'me too', timeMs: 2100 }],
+          },
+        ],
+      },
+      'rid'
+    );
+    expect(payload.views[0].comment_likes).toEqual([{ comment_number: 1, liked: true, time_ms: 900 }]);
+    expect(payload.views[0].written_comments).toEqual([{ text: 'me too', time_ms: 2100 }]);
   });
 });
 

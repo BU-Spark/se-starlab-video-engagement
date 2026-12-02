@@ -8,6 +8,7 @@ import { useGaze } from '@/app/utils/gaze/useGaze';
 import { toVideoPoint } from '@/app/utils/gaze/videoPoint';
 import type { Block, RunResult, Study } from '@/app/types';
 import { useBlockRunner } from '@/app/hooks';
+import { MAX_COMMENT_LENGTH } from '@/app/utils/runner';
 import type { MediaMap } from '@/app/utils/preload/preloadStudy';
 import { ReelsViewport } from '../components/ReelsViewport';
 import { InstructionsSlide } from '../components/InstructionsSlide';
@@ -48,11 +49,33 @@ export function StudySession({
     resumeVideo,
     openComments,
     closeComments,
+    likeComment,
+    writeComment,
   } = useBlockRunner(blocks);
   const reported = useRef(false);
   // Sound on/off carries over from one video to the next.
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1);
+  // What the participant did in each video's comments: kept for the whole session, so going back to a
+  // video shows their likes and comments again. Only this participant ever sees their comments.
+  const [commentState, setCommentState] = useState<Record<string, { liked: number[]; written: string[] }>>({});
+  const likeCommentOn = (blockId: string, comment: number, liked: boolean, at: number) => {
+    setCommentState((all) => {
+      const entry = all[blockId] ?? { liked: [], written: [] };
+      const rest = entry.liked.filter((i) => i !== comment);
+      return { ...all, [blockId]: { ...entry, liked: liked ? [...rest, comment] : rest } };
+    });
+    likeComment(blockId, comment, liked, at);
+  };
+  const postCommentOn = (blockId: string, text: string, at: number) => {
+    const clean = text.trim().slice(0, MAX_COMMENT_LENGTH);
+    if (!clean) return;
+    setCommentState((all) => {
+      const entry = all[blockId] ?? { liked: [], written: [] };
+      return { ...all, [blockId]: { ...entry, written: [...entry.written, clean] } };
+    });
+    writeComment(blockId, clean, at);
+  };
 
   // Eye tracking: each gaze point that lands on the video being watched is kept for that viewing.
   const gaze = useRef(new GazeBuffer());
@@ -120,6 +143,10 @@ export function StudySession({
             comments={block.comments}
             onCommentsOpen={(at) => openComments(block.id, at)}
             onCommentsClose={(at) => closeComments(block.id, at)}
+            likedComments={commentState[block.id]?.liked}
+            writtenComments={commentState[block.id]?.written}
+            onCommentLike={(comment, liked, at) => likeCommentOn(block.id, comment, liked, at)}
+            onCommentPost={(text, at) => postCommentOn(block.id, text, at)}
             response={active ? (state.current?.likeDislike ?? null) : null}
             onButton={pressButton}
             onVideoStart={(at) => videoPlaying(block.id, at)}

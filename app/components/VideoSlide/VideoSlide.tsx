@@ -44,6 +44,10 @@ export const VideoSlide = ({
   comments = [],
   onCommentsOpen,
   onCommentsClose,
+  likedComments,
+  writtenComments,
+  onCommentLike,
+  onCommentPost,
   response,
   onButton,
   onVideoStart,
@@ -315,7 +319,16 @@ export const VideoSlide = ({
               />
             </div>
           </div>
-          {active && commentsOpen && <CommentSheet comments={comments} onClose={closeComments} />}
+          {active && commentsOpen && (
+            <CommentSheet
+              comments={comments}
+              onClose={closeComments}
+              likedComments={likedComments}
+              writtenComments={writtenComments}
+              onLike={onCommentLike}
+              onPost={onCommentPost}
+            />
+          )}
           {(caption.title || caption.description) && (
             <div className={styles.caption}>
               {caption.title && <p className={styles.title}>{caption.title}</p>}

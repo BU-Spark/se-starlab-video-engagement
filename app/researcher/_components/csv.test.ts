@@ -69,8 +69,23 @@ test('one row per block view, ordered by view_order, with study and participant 
   expect(lines[1].startsWith('"My, study",s1,P001,r1,')).toBe(true);
   expect(lines[1]).toContain(',1,instruction1,instructions,stim1,');
   expect(lines[2]).toContain(',2,clip.mp4,video,stim2,');
-  expect(lines[2].endsWith(',2000,Dislike,420,,,,,1,0,0,,0,,,')).toBe(true);
+  expect(lines[2].endsWith(',2000,Dislike,420,,,,,1,0,0,,0,,,,,')).toBe(true);
   expect(lines[3]).toContain('P002');
+});
+
+test('exports comment likes and written comments as JSON cells', () => {
+  const views = [
+    view(1, 'r1', 1, {
+      comment_likes: [{ comment_number: 2, liked: true, time_ms: 900 }],
+      written_comments: [{ text: 'so "true", lol', time_ms: 2100 }],
+    }),
+  ];
+  const [header, line] = buildRunsCsv({ id: 's1', name: 'S' }, [], [run('r1', 'P001')], views)
+    .trimEnd()
+    .split('\r\n');
+  expect(header).toContain('comment_likes,written_comments');
+  expect(line).toContain('"[{""comment_number"":2,""liked"":true,""time_ms"":900}]"');
+  expect(line).toContain('"[{""text"":""so \\""true\\"", lol"",""time_ms"":2100}]"');
 });
 
 test('exports video timestamps, pauses and the run recording', () => {

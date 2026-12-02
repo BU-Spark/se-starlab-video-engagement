@@ -135,22 +135,6 @@
   overflow-wrap: anywhere;
 }
 
-.likes {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1rem;
-  min-width: 2rem;
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.likes svg {
-  width: 1rem;
-  height: 1rem;
-}
-
 .empty {
   flex: 1;
   margin: 0;
@@ -165,5 +149,86 @@
   }
   to {
     transform: translateY(0);
+  }
+}
+
+.you {
+  background: #555;
+}
+
+/* The heart is a big touch target, but only the icon and count show. */
+.like {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: -0.35rem -0.5rem 0 0;
+  padding: 0.35rem 0.5rem;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+}
+
+.like svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.liked svg {
+  color: #fe2c55;
+  animation: pop 0.25s ease-out;
+}
+
+.compose {
+  flex: none;
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.65rem 0.9rem;
+  border: none;
+  border-radius: 1.4rem;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  /* 16px or more keeps iOS from zooming in on focus. */
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+
+.input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.post {
+  flex: none;
+  padding: 0 0.6rem;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: #fe2c55;
+  cursor: pointer;
+}
+
+.post:disabled {
+  color: rgba(255, 255, 255, 0.3);
+  cursor: default;
+}
+
+@keyframes pop {
+  50% {
+    transform: scale(1.3);
   }
 }

@@ -26,6 +26,8 @@ export const CSV_COLUMNS = [
   'paused_ms',
   'comment_time_ms',
   'comments_open_ms',
+  'comment_likes',
+  'written_comments',
   'recording_path',
   'recording_started_at',
   'gaze_error',
@@ -77,6 +79,9 @@ export function buildRunsCsv(
         paused_ms: view.paused_ms,
         comment_time_ms: view.comment_time_ms,
         comments_open_ms: view.comments_open_ms,
+        // JSON, so any text a participant typed stays unambiguous in one cell.
+        comment_likes: view.comment_likes?.length ? JSON.stringify(view.comment_likes) : null,
+        written_comments: view.written_comments?.length ? JSON.stringify(view.written_comments) : null,
         recording_path: run.recording_path,
         recording_started_at: run.recording_started_at,
         gaze_error: run.gaze_error,

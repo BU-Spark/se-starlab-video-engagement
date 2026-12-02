@@ -272,6 +272,8 @@ const VIEW_COLUMNS = [
   'paused_ms',
   'comment_time_ms',
   'comments_open_ms',
+  'comment_likes',
+  'written_comments',
 ].join(',');
 
 export async function listBlockViews(supabase: SupabaseClient, runIds: string[]): Promise<BlockViewRow[]> {

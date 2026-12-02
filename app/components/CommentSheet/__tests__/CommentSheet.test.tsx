@@ -34,6 +34,40 @@ describe('CommentSheet', () => {
     expect(screen.getAllByLabelText(/likes$/)).toHaveLength(1);
   });
 
+  it('likes a comment, adding one to its count, and takes the like back on a second tap', () => {
+    const onLike = jest.fn();
+    const comments = [{ author: 'sam', text: 'So good', likes: 12 }];
+    const { rerender } = render(<CommentSheet comments={comments} onClose={jest.fn()} onLike={onLike} />);
+    const heart = screen.getByRole('button', { name: 'Like comment by sam' });
+    expect(heart).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(heart);
+    expect(onLike).toHaveBeenLastCalledWith(0, true, expect.any(Number));
+
+    rerender(<CommentSheet comments={comments} onClose={jest.fn()} onLike={onLike} likedComments={[0]} />);
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('13 likes')).toBeInTheDocument();
+    fireEvent.click(heart);
+    expect(onLike).toHaveBeenLastCalledWith(0, false, expect.any(Number));
+  });
+
+  it("posts a comment and lists the participant's own comments first, as You", () => {
+    const onPost = jest.fn();
+    const comments = [{ author: 'sam', text: 'So good' }];
+    const { rerender } = render(<CommentSheet comments={comments} onClose={jest.fn()} onPost={onPost} />);
+    const post = screen.getByRole('button', { name: 'Post' });
+    expect(post).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Add comment'), { target: { value: ' me too ' } });
+    fireEvent.click(post);
+    expect(onPost).toHaveBeenCalledWith('me too', expect.any(Number));
+    expect(screen.getByLabelText('Add comment')).toHaveValue('');
+
+    rerender(<CommentSheet comments={comments} onClose={jest.fn()} onPost={onPost} writtenComments={['me too']} />);
+    expect(screen.getByRole('dialog', { name: '2 comments' })).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('You');
+    expect(items[0]).toHaveTextContent('me too');
+  });
+
   it('shows an empty state and closes from the button or a tap above the panel', () => {
     const onClose = jest.fn();
     render(<CommentSheet comments={[]} onClose={onClose} />);

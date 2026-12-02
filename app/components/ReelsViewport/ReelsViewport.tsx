@@ -52,6 +52,8 @@ export function ReelsViewport<T extends { id: string }>({
   // Arrow keys make desktop testing easier; tablets have no keyboard.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Arrow keys in the comment box move the cursor, not the session.
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable="true"]')) return;
       if (e.key === 'ArrowDown') onSwipe(NEXT_GESTURE, e.timeStamp);
       if (e.key === 'ArrowUp' && canSwipe(PREVIOUS_GESTURE)) onSwipe(PREVIOUS_GESTURE, e.timeStamp);
     };

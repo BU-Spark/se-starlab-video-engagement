@@ -19,6 +19,14 @@ export interface VideoSlideProps {
   onCommentsOpen?: (timeStamp: number) => void;
   /** The participant closed the comments panel; `timeStamp` is on the performance.now() clock */
   onCommentsClose?: (timeStamp: number) => void;
+  /** Positions (in `comments`) of the comments the participant has liked this session */
+  likedComments?: number[];
+  /** Comments the participant posted on this video this session, oldest first */
+  writtenComments?: string[];
+  /** The participant tapped a comment's heart; `timeStamp` is on the performance.now() clock */
+  onCommentLike?: (comment: number, liked: boolean, timeStamp: number) => void;
+  /** The participant posted a comment; `timeStamp` is on the performance.now() clock */
+  onCommentPost?: (text: string, timeStamp: number) => void;
   /** Like or Dislike if already pressed during this viewing; both buttons lock once set */
   response: LikeDislike | null;
   /** `timeStamp` is the touch time on the performance.now() clock */

@@ -42,7 +42,9 @@ On the studies list, select **Create new**.
    - **Response buttons:** the like / dislike buttons beside each video. You can change their labels or icons, or
      turn them off.
    - **Comments:** a comments button beside each video. Tapping it opens a panel with comments you write for that
-     video (see Video below). Participants can only read them. Turn it off to hide the button.
+     video (see Video below). Participants can like them (tap the heart; tap again to take it back) and post their
+     own. A participant's own comments are shown only to them, for the rest of their session; later participants
+     still see only yours. Turn it off to hide the button.
    - **Recording:** optionally record the participant's audio and/or camera for the whole session.
    - **Eye tracking:** the tablet's front camera estimates where on each video the participant looks. Before the
      first block, the participant follows a dot around the screen for about 25 seconds (calibration). Only the gaze
@@ -51,7 +53,8 @@ On the studies list, select **Create new**.
    - **Instructions:** text the participant reads.
    - **Video:** a video file from your computer, with an optional caption. With **Comments** on, add the comments
      participants see under **Add comment**: a name, the comment, and an optional like count (leave it blank to hide
-     it). The data shows when each participant first opened a video's comments and how long they kept them open.
+     it). The data shows when each participant first opened a video's comments, how long they kept them open,
+     which comments they liked (numbered from 1 in the order you added them) and what they wrote, with times.
    - **Survey:** a question with two or more answer options.
 
    Every block needs a **label**. It identifies that block in the downloaded data. Blocks appear as small cards, three
@@ -466,7 +469,7 @@ The newer settings (`randomGroup` and captions) can be left out entirely: left o
 | `randomGroup`                    | block      | Blocks with the same `randomGroup` name are shuffled among themselves; all other blocks stay put |
 | video `title` / `description`    | block      | Caption in the bottom-left of the video. Blank hides it                                          |
 
-Captions are just text. There are no comment, share or save buttons: the only responses on a video are like / dislike, tap-to-pause and swiping.
+Captions are just text. There are no share or save buttons: the responses on a video are like / dislike, tap-to-pause, swiping and (when comments are on) liking and posting comments.
 
 ### Connecting the researcher front end
 

@@ -142,6 +142,27 @@ describe('runnerReducer', () => {
     expect(state.rows[1]).toMatchObject({ commentTimeMs: 2000, commentsOpenMs: 2500 });
   });
 
+  it('records comment likes, unlikes and posted comments with their times', () => {
+    const state = run([
+      { type: 'start', now: 0, iso },
+      { type: 'next', now: 1000, iso },
+      { type: 'commentLike', blockId: 'b2', comment: 0, liked: true, now: 2000 },
+      { type: 'commentLike', blockId: 'b2', comment: 0, liked: false, now: 2500 },
+      { type: 'commentWrite', blockId: 'b2', text: '  so true  ', now: 4000 },
+      { type: 'commentWrite', blockId: 'b2', text: '   ', now: 4100 }, // blank: ignored
+      { type: 'commentLike', blockId: 'b1', comment: 1, liked: true, now: 4200 }, // not shown: ignored
+      { type: 'next', now: 5000, iso },
+    ]);
+    expect(state.rows[0]).toMatchObject({ commentLikes: [], writtenComments: [] });
+    expect(state.rows[1]).toMatchObject({
+      commentLikes: [
+        { comment: 0, liked: true, timeMs: 1000 },
+        { comment: 0, liked: false, timeMs: 1500 },
+      ],
+      writtenComments: [{ text: 'so true', timeMs: 3000 }],
+    });
+  });
+
   it('ignores comment events for a block that is no longer shown', () => {
     const state = run([
       { type: 'start', now: 0, iso },

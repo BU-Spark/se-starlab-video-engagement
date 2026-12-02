@@ -128,11 +128,29 @@ export interface BlockViewRow {
   comment_time_ms: number | null;
   /** Total ms the comments panel stayed open. */
   comments_open_ms: number;
+  /** Likes and unlikes of the researcher's comments, in order; null if none (or the run predates them). */
+  comment_likes?: CommentLikeJson[] | null;
+  /** Comments the participant posted; null if none (or the run predates them). */
+  written_comments?: WrittenCommentJson[] | null;
   /**
    * Eye tracking on video blocks: [t_ms, video_ms, x, y] samples, x/y 0–1 on the video picture; null without
    * eye tracking. Left out of list queries (it is large); see listGaze.
    */
   gaze?: GazeSampleJson[] | null;
+}
+
+/** A tap on a comment's heart. comment_number counts the video block's comments from 1, as listed in the study. */
+export interface CommentLikeJson {
+  comment_number: number;
+  liked: boolean;
+  /** ms from block start */
+  time_ms: number;
+}
+
+/** A comment the participant posted; time_ms is from block start. */
+export interface WrittenCommentJson {
+  text: string;
+  time_ms: number;
 }
 
 /** [ms since the block appeared, video playback position in ms, x, y] with x, y 0–1 from the picture's top left. */

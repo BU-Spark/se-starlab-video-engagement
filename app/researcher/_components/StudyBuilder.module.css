@@ -1723,3 +1723,13 @@ a.primaryButton {
   line-height: 1.45;
   color: var(--muted);
 }
+
+/* Run data: comments a participant wrote, one per line. */
+.wroteCell {
+  min-width: 12rem;
+  white-space: normal;
+}
+
+.wroteCell p {
+  margin: 0 0 0.25rem;
+}
