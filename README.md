@@ -148,6 +148,11 @@ For the best results:
 **Try it on a new tablet first:** Device check → **Eye tracking test**. Calibrate, and a circle follows where the
 tablet thinks you look, with the measured accuracy and the tracking speed (aim for 10 or more frames per second).
 
+**On an iPad (demos, not the lab tablets):** the app doesn't go fullscreen on iPads and iPhones, because Safari
+leaves fullscreen as soon as someone types a comment or swipes down. To keep a participant in the app, open it,
+then turn on **Guided Access** (Settings → Accessibility → Guided Access, then triple-click the side or top button).
+Adding the app to the Home Screen also hides Safari's address bar.
+
 ## 6. Before each session
 
 1. Tablet charged, on Wi-Fi, Do Not Disturb on.
