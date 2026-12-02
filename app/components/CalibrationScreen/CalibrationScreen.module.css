@@ -3,7 +3,7 @@
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: #000;
+  background: #2a2119; /* plain, so nothing but the dot draws the eyes */
   cursor: none;
 }
 
@@ -14,7 +14,7 @@
   height: 2.5rem;
   margin: -1.25rem 0 0 -1.25rem;
   border-radius: 50%;
-  border: 3px solid #fff;
+  border: 3px solid var(--ink, #fff);
   animation: shrink 1.5s ease-in forwards;
 }
 
@@ -26,7 +26,7 @@
   height: 0.5rem;
   margin: -0.25rem 0 0 -0.25rem;
   border-radius: 50%;
-  background: #fe2c55;
+  background: var(--gold, #d9b46a);
 }
 
 @keyframes shrink {

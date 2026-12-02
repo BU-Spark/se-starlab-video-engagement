@@ -40,6 +40,11 @@
   transition: height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Dark brown around the shrunken video instead of the limestone shown while a video loads. */
+.commentsOpen {
+  background: #2a2119;
+}
+
 .commentsOpen .video {
   height: 40%;
   object-fit: contain;
