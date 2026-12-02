@@ -197,32 +197,32 @@ export default function StudyList() {
                         </Link>
                       </td>
                       <td data-label="Tablet">
-                        <span
-                          className={active ? page.okBadge : page.badge}
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={active}
+                          aria-label={'Show ' + study.name + ' on the tablet'}
+                          className={page.switch}
+                          disabled={togglingId !== null}
                           title={
                             active
                               ? 'On the tablet, which keeps its videos downloaded. Saving, activating or a participant run keeps it on for another week.'
                               : 'Not on the tablet; its downloaded videos are removed. Activate it before a session.'
                           }
-                        >
-                          {active ? 'Active' : 'Inactive'}
-                        </span>
-                        {active && <span className={page.subtle}> until {formatDateTime(study.active_until)}</span>}{' '}
-                        <button
-                          type="button"
-                          className={active ? page.dangerLink : page.linkButton}
-                          disabled={togglingId !== null}
-                          aria-label={(active ? 'Deactivate ' : 'Activate ') + study.name}
                           onClick={() => void toggleActive(study, !active)}
                         >
+                          <span className={page.switchTrack} aria-hidden="true">
+                            <span className={page.switchThumb} />
+                          </span>
                           {togglingId === study.id
                             ? active
                               ? 'Deactivating…'
                               : 'Activating…'
                             : active
-                              ? 'Deactivate'
-                              : 'Activate'}
+                              ? 'Active'
+                              : 'Inactive'}
                         </button>
+                        {active && <div className={page.subtle}>until {formatDateTime(study.active_until)}</div>}
                         {active && downloads && (
                           <div
                             className={page.subtle}

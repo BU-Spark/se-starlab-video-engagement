@@ -5,10 +5,10 @@
   flex-direction: column;
   justify-content: center;
   padding: 2.5rem 1.75rem;
-  background: radial-gradient(120% 80% at 50% 0%, #2a2a2e 0%, #0d0d0f 70%);
-  color: #fff;
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Roboto, Arial, sans-serif;
+  background: rgba(36, 28, 20, 0.35);
+  color: var(--ink, #fff);
+  font-family: inherit;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .text {

@@ -196,3 +196,61 @@ td > .okBadge:first-child {
     width: 100%;
   }
 }
+
+/* Pill slider for turning a study on or off on the tablet. */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.switch[aria-checked='true'] {
+  color: #267655;
+}
+.switch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.switchTrack {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #cfcbd2;
+  transition: background 0.15s ease;
+}
+.switch[aria-checked='true'] .switchTrack {
+  background: #2f9468;
+}
+.switchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 0.15s ease;
+}
+.switch[aria-checked='true'] .switchThumb {
+  transform: translateX(16px);
+}
+.switch:focus-visible .switchTrack {
+  outline: 2px solid #2f9468;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switchTrack,
+  .switchThumb {
+    transition: none;
+  }
+}

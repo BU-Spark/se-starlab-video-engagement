@@ -14,7 +14,7 @@ export const StudySelectScreen = ({
   deviceCheckHref,
 }: StudySelectScreenProps) => {
   return (
-    <TabletScreen title="Please Select Study">
+    <TabletScreen title="Please Select Study" framed>
       {loading && <p className={tabletStyles.message}>Syncing studies…</p>}
       {error && (
         <>

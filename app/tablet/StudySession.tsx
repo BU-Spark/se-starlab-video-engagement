@@ -90,7 +90,8 @@ export function StudySession({ study, blocks, participantId, startedAtIso, media
       renderSlide={renderSlide}
       onNext={next}
       onPrevious={previous}
-      canGoBack={study.controls.swipeUp}
+      // Survey pages always allow going back, so a participant can rewatch the video a question is about.
+      canGoBack={study.controls.swipeUp || blocks[state.index]?.type === 'survey'}
     />
   );
 }

@@ -4,8 +4,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #000; /* same as the rest of the tablet screen */
-  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Roboto, Arial, sans-serif;
+  background: transparent; /* the building photo of the tablet screen shows around the video */
+  font-family: inherit;
   container-type: size;
 }
 
@@ -23,7 +23,8 @@
   aspect-ratio: 9 / 16;
   border-radius: 0.9rem;
   overflow: hidden;
-  background: #000;
+  background: var(--stone, #b9a68e); /* limestone, seen while a video loads or around one that does not fill */
+  box-shadow: 0 8px 28px rgba(20, 14, 8, 0.45);
 }
 
 .video {
@@ -135,7 +136,7 @@
 .sound {
   height: 4rem;
   border-radius: 2rem;
-  background: rgba(30, 30, 30, 0.55);
+  background: rgba(58, 48, 39, 0.6);
   backdrop-filter: blur(6px);
 }
 
@@ -262,7 +263,7 @@
 
 .buttonText {
   font-size: 0.85rem;
-  color: #f1f1f1;
+  color: var(--ink, #f1f1f1);
   font-weight: 600;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }

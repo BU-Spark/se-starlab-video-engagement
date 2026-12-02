@@ -2,11 +2,33 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  container-type: size;
   touch-action: none; /* we handle vertical drags ourselves; also blocks pull-to-refresh */
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+/*
+ * The container the slides move in, separate from the background around it. Sized to hold the 9:16 video
+ * frame plus the like/dislike column (the 7rem) with 1rem of padding, as large as the screen allows.
+ */
+.panel {
+  --frame-h: min(100cqh - 4rem, (100cqw - 9rem) * 16 / 9);
+  position: relative;
+  flex: none;
+  width: calc(var(--frame-h) * 9 / 16 + 7rem);
+  height: calc(var(--frame-h) + 2rem);
+  overflow: hidden;
+  border: 1px solid var(--outline, #6e5d4a);
+  border-radius: 1.25rem;
+  background: rgba(36, 28, 20, 0.82);
+  box-shadow: 0 12px 40px rgba(20, 14, 8, 0.55);
+  backdrop-filter: blur(4px);
 }
 
 .slide {

@@ -75,19 +75,22 @@ export function ReelsViewport<T extends { id: string }>({
         }
       }}
     >
-      {visible.map(({ item, offset }) => (
-        <div
-          key={item.id}
-          className={styles.slide}
-          aria-hidden={offset !== 0}
-          style={{
-            transform: `translateY(calc(${offset * NEXT_SIDE * 100}% + ${dragY}px))`,
-            transition: dragging ? 'none' : undefined,
-          }}
-        >
-          {renderSlide(item, offset === 0)}
-        </div>
-      ))}
+      {/* The slides move inside this panel only; the screen around it (the background) stays still. */}
+      <div className={styles.panel}>
+        {visible.map(({ item, offset }) => (
+          <div
+            key={item.id}
+            className={styles.slide}
+            aria-hidden={offset !== 0}
+            style={{
+              transform: `translateY(calc(${offset * NEXT_SIDE * 100}% + ${dragY}px))`,
+              transition: dragging ? 'none' : undefined,
+            }}
+          >
+            {renderSlide(item, offset === 0)}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
