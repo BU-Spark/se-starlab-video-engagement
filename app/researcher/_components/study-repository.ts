@@ -3,11 +3,14 @@ import {
   RUN_RECORDINGS_BUCKET,
   type BlockRow,
   type BlockViewRow,
+  type GazeSampleJson,
   type RunRow,
   type StudyRow,
 } from '@/app/utils/supabase/database.types';
 import { getResearcherSupabase, STUDY_MEDIA_BUCKET } from '@/app/utils/supabase/client';
 import {
+  ACTIVE_DAYS,
+  activeUntil,
   copyName,
   copyStudyRows,
   createId,
@@ -63,6 +66,8 @@ export interface StudySummary {
   name: string;
   created_at: string;
   updated_at: string;
+  /** On the tablet while this is in the future (see isActive); null when deactivated. */
+  active_until: string | null;
   blockCount: number;
   runCount: number;
   completedRunCount: number;
@@ -72,7 +77,10 @@ export interface StudySummary {
 /** All studies, most recently updated first, with run statistics aggregated client-side. */
 export async function listStudies(supabase: SupabaseClient): Promise<StudySummary[]> {
   const [studies, blocks, runs] = await Promise.all([
-    supabase.from('studies').select('id,name,created_at,updated_at').order('updated_at', { ascending: false }),
+    supabase
+      .from('studies')
+      .select('id,name,created_at,updated_at,active_until')
+      .order('updated_at', { ascending: false }),
     supabase.from('blocks').select('study_id'),
     supabase.from('runs').select('study_id,completed_at,synced_at'),
   ]);
@@ -93,6 +101,42 @@ export async function listStudies(supabase: SupabaseClient): Promise<StudySummar
       lastSyncedAt,
     };
   });
+}
+
+/** One tablet's download progress for one study (public.tablet_downloads). */
+export interface TabletDownload {
+  device_id: string;
+  study_id: string;
+  videos_ready: number;
+  videos_total: number;
+  /** When the tablet last reported; it reports at least every 10 minutes while its study list is open. */
+  updated_at: string;
+}
+
+/** Download reports of the tablets seen in the last ACTIVE_DAYS; older reports are from tablets no longer used. */
+export async function listTabletDownloads(supabase: SupabaseClient): Promise<TabletDownload[]> {
+  const since = new Date(Date.now() - ACTIVE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase.from('tablet_downloads').select('*').gt('updated_at', since);
+  fail(error, 'load tablet downloads');
+  return (data ?? []) as TabletDownload[];
+}
+
+/** Calls onChange when a tablet reports new download progress; returns a function that stops listening. */
+export function watchTabletDownloads(supabase: SupabaseClient, onChange: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const channel = supabase
+    // A fresh name each time: React development mode subscribes, unsubscribes and subscribes again.
+    .channel('tablet-downloads-' + Date.now() + '-' + Math.random().toString(36).slice(2))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tablet_downloads' }, () => {
+      // A report deletes and re-inserts a tablet's rows: one reload after the burst.
+      clearTimeout(timer);
+      timer = setTimeout(onChange, 1000);
+    })
+    .subscribe();
+  return () => {
+    clearTimeout(timer);
+    void supabase.removeChannel(channel);
+  };
 }
 
 export interface LibraryIcon {
@@ -208,16 +252,60 @@ export async function listRuns(supabase: SupabaseClient, studyId: string): Promi
   return (data ?? []) as RunRow[];
 }
 
+/** Every block_views column except gaze, which can be large and is loaded per video by listGaze. */
+const VIEW_COLUMNS = [
+  'id',
+  'run_id',
+  'block_id',
+  'view_order',
+  'stimulus',
+  'started_at',
+  'watch_time_ms',
+  'like_dislike',
+  'like_dislike_time_ms',
+  'survey_answer',
+  'survey_time_ms',
+  'video_start_at',
+  'video_end_at',
+  'swiped_back',
+  'pause_count',
+  'paused_ms',
+  'comment_time_ms',
+  'comments_open_ms',
+].join(',');
+
 export async function listBlockViews(supabase: SupabaseClient, runIds: string[]): Promise<BlockViewRow[]> {
   if (!runIds.length) return [];
   const { data, error } = await supabase
     .from('block_views')
-    .select('*')
+    .select(VIEW_COLUMNS)
     .in('run_id', runIds)
     .order('run_id')
     .order('view_order');
   fail(error, 'load block views');
-  return (data ?? []) as BlockViewRow[];
+  return (data ?? []) as unknown as BlockViewRow[];
+}
+
+export interface GazeView {
+  run_id: string;
+  block_id: string;
+  view_order: number;
+  gaze: GazeSampleJson[];
+}
+
+/** The eye-tracking samples of the given runs' views of one or more blocks (views without gaze are left out). */
+export async function listGaze(supabase: SupabaseClient, runIds: string[], blockIds: string[]): Promise<GazeView[]> {
+  if (!runIds.length || !blockIds.length) return [];
+  const { data, error } = await supabase
+    .from('block_views')
+    .select('run_id,block_id,view_order,gaze')
+    .in('run_id', runIds)
+    .in('block_id', blockIds)
+    .not('gaze', 'is', null)
+    .order('run_id')
+    .order('view_order');
+  fail(error, 'load eye tracking data');
+  return (data ?? []) as GazeView[];
 }
 
 // ---------------------------------------------------------------------------
@@ -354,7 +442,12 @@ export async function updateStudyInSupabase(
     try {
       onProgress({ stage: 'saving' });
       const rows = toStudyRows(draft, studyId, uploadedPaths);
-      const studyFields: Partial<StudyRow> = { ...rows.study, updated_at: new Date().toISOString() };
+      // Saving puts the study back on the tablet for another week, so it downloads the new videos.
+      const studyFields: Partial<StudyRow> = {
+        ...rows.study,
+        updated_at: new Date().toISOString(),
+        active_until: activeUntil(),
+      };
       delete studyFields.id;
       const updated = await supabase
         .from('studies')
@@ -420,6 +513,23 @@ export async function updateStudyInSupabase(
   } catch (error) {
     throw wrap(error);
   }
+}
+
+/**
+ * Activate puts the study on the tablet for ACTIVE_DAYS (the tablet downloads its videos);
+ * Deactivate takes it off now (the tablet deletes them). updated_at is left alone, so an editor
+ * open in another tab can still save.
+ */
+export async function setStudyActive(
+  supabase: SupabaseClient,
+  studyId: string,
+  active: boolean
+): Promise<{ active_until: string | null }> {
+  const value = active ? activeUntil() : null;
+  const updated = await supabase.from('studies').update({ active_until: value }).eq('id', studyId).select('id');
+  fail(updated.error, active ? 'activate the study' : 'deactivate the study');
+  if (!updated.data?.length) throw new SaveStudyError('This study no longer exists.');
+  return { active_until: value };
 }
 
 /**

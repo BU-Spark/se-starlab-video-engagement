@@ -25,6 +25,13 @@ export interface StudyControlSettings {
   responseButtons: boolean;
   /** Allow tapping a video to pause/resume */
   pausing: boolean;
+  /** Show a comments button beside each video that opens the video's `comments`. Omitted counts as off. */
+  comments?: boolean;
+  /**
+   * Calibrate the participant's eyes with the front camera before the first block, then record where on
+   * each video they look (gaze points only; no camera images are kept). Omitted counts as off.
+   */
+  eyeTracking?: boolean;
   /** Record the microphone for the whole session (uploaded with the run) */
   audioRecord: boolean;
   /** Record the front camera for the whole session (one file with the audio when both are on) */
@@ -47,6 +54,14 @@ export interface InstructionsBlock extends BaseBlock {
   text: string;
 }
 
+/** A comment the researcher wrote for a video; shown read-only in the comments panel */
+export interface VideoComment {
+  author: string;
+  text: string;
+  /** Like count shown next to the comment; omit to hide */
+  likes?: number;
+}
+
 export interface VideoBlock extends BaseBlock {
   type: 'video';
   videoUrl: string;
@@ -58,6 +73,8 @@ export interface VideoBlock extends BaseBlock {
   title?: string;
   /** Longer caption text under the title. Line breaks are kept; long text is clamped to a few lines. */
   description?: string;
+  /** Listed in the comments panel when the study shows comments; omit or empty for "No comments yet" */
+  comments?: VideoComment[];
 }
 
 export interface SurveyBlock extends BaseBlock {
@@ -111,8 +128,19 @@ export interface BlockResult {
   pauseCount: number;
   /** Total ms the video stayed paused by those taps */
   pausedMs: number;
+  /** Milliseconds from block start to the first opening of the comments panel; null if never opened */
+  commentTimeMs: number | null;
+  /** Total ms the comments panel stayed open during this viewing */
+  commentsOpenMs: number;
+  /**
+   * Video blocks with eye tracking: where on the video picture the participant looked, as
+   * [ms since block start, video position ms, x, y] with x, y 0–1 from the picture's top-left corner.
+   */
+  gaze?: GazeSample[];
   startedAtIso: string;
 }
+
+export type GazeSample = [tMs: number, videoMs: number, x: number, y: number];
 
 /** The session's audio/camera recording; the file itself is kept on the tablet until it is uploaded. */
 export interface RunRecording {
@@ -132,4 +160,6 @@ export interface RunResult {
   rows: BlockResult[];
   /** Present when the study records audio or camera and the recorder ran */
   recording?: RunRecording;
+  /** Eye tracking calibration check: mean miss in screen widths. Absent when the run had no eye tracking. */
+  gazeError?: number;
 }

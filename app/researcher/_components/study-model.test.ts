@@ -1,7 +1,12 @@
 import {
+  ACTIVE_DAYS,
+  activeUntil,
+  downloadSummary,
+  isActive,
   copyName,
   copyStudyRows,
   createBlock,
+  createComment,
   createStudy,
   fromStudyRows,
   importBlocks,
@@ -54,7 +59,7 @@ function pathsFor(draft: StudyDraft): Record<string, string> {
 function roundTrip(draft: StudyDraft, urls: Record<string, string> = {}) {
   const rows = toStudyRows(draft, STUDY_ID, pathsFor(draft));
   const restored = fromStudyRows(
-    { ...rows.study, created_at: NOW, updated_at: NOW },
+    { ...rows.study, active_until: null, created_at: NOW, updated_at: NOW },
     [...rows.blocks].reverse().map((block) => ({ ...block, created_at: NOW })),
     urls
   );
@@ -88,15 +93,70 @@ test('maps settings onto public.studies columns', () => {
     allow_swipe_back: true,
     // Tap to pause is on by default for new studies.
     allow_pausing: true,
+    show_comments: false,
     audio_record: false,
     camera_record: true,
+    eye_tracking: false,
   });
 });
 
-test('new studies have tap to pause on, and no comment, share or save settings', () => {
+test('new studies have tap to pause on and comments off', () => {
   const { settings } = createStudy();
   expect(settings.allow_pausing).toBe(true);
-  expect(Object.keys(settings).filter((key) => /comment|share|save/.test(key))).toEqual([]);
+  expect(settings.show_comments).toBe(false);
+});
+
+function withComments(draft: StudyDraft, ...comments: [author: string, text: string, likes: string][]) {
+  const video = draft.blocks[1];
+  if (video.type !== 'video') throw new Error('expected the video block');
+  video.comments = comments.map(([author, text, likes]) => ({ ...createComment(), author, text, likes }));
+  return video;
+}
+
+test('video comments are saved in order, trimmed, with like counts only where given', () => {
+  const draft = readyDraft();
+  draft.settings.show_comments = true;
+  withComments(draft, [' sam ', ' So good ', '1,200'], ['alex', 'lol', ' ']);
+  const { study, blocks } = toStudyRows(draft, STUDY_ID, pathsFor(draft));
+  expect(study.show_comments).toBe(true);
+  expect(blocks[1].comments).toEqual([
+    { author: 'sam', text: 'So good', likes: 1200 },
+    { author: 'alex', text: 'lol' },
+  ]);
+  // Other blocks, and videos without comments, store null.
+  expect(blocks[0].comments).toBeNull();
+  withComments(draft);
+  expect(toStudyRows(draft, STUDY_ID, pathsFor(draft)).blocks[1].comments).toBeNull();
+});
+
+test('every comment needs a name and text, and likes must be a whole number', () => {
+  const draft = readyDraft();
+  const video = withComments(draft, ['', 'hi', ''], ['sam', ' ', '12.5'], ['alex', 'ok', '-3']);
+  const [a, b, c] = video.type === 'video' ? video.comments : [];
+  expect(validateStudy(draft)).toEqual({
+    [a.id + '.author']: 'Enter a name.',
+    [b.id + '.text']: 'Enter the comment text.',
+    [b.id + '.likes']: 'Use a whole number, or leave blank to hide likes.',
+    [c.id + '.likes']: 'Use a whole number, or leave blank to hide likes.',
+  });
+});
+
+test('comments and the comments setting round-trip, and copies get new comment ids', () => {
+  const draft = readyDraft();
+  draft.settings.show_comments = true;
+  withComments(draft, ['sam', 'So good', '12'], ['alex', 'lol', '']);
+  const { rows, restored } = roundTrip(draft);
+  expect(restored.settings.show_comments).toBe(true);
+  const video = restored.blocks[1];
+  expect(video.type === 'video' && video.comments.map(({ author, text, likes }) => [author, text, likes])).toEqual([
+    ['sam', 'So good', '12'],
+    ['alex', 'lol', ''],
+  ]);
+  expect(toStudyRows(restored, STUDY_ID, {})).toEqual(rows);
+  const { copy } = duplicateBlock(restored.blocks, video.id, (m) => m);
+  const originalIds = video.type === 'video' ? video.comments.map((c) => c.id) : [];
+  expect(copy?.type === 'video' && copy.comments.map((c) => c.text)).toEqual(['So good', 'lol']);
+  expect(copy?.type === 'video' && copy.comments.some((c) => originalIds.includes(c.id))).toBe(false);
 });
 
 test('maps blocks onto public.blocks with 1-based positions and type-specific columns', () => {
@@ -242,7 +302,29 @@ test('rows saved before the migration still load (legacy "instruction" type, mis
     ]
   );
   expect(restored.blocks[0]).toMatchObject({ type: 'instructions', body: 'Hi' });
-  expect(restored.settings).toMatchObject({ audio_record: false, camera_record: false });
+  expect(restored.settings).toMatchObject({ audio_record: false, camera_record: false, show_comments: false });
+});
+
+test('a study is active for ACTIVE_DAYS after a save or activation, and inactive when cleared', () => {
+  const now = new Date('2026-11-30T12:00:00Z');
+  const until = activeUntil(now);
+  expect(until).toBe(new Date(now.getTime() + ACTIVE_DAYS * 86_400_000).toISOString());
+  expect(isActive(until, now)).toBe(true);
+  expect(isActive(until, new Date(new Date(until).getTime() + 1))).toBe(false);
+  expect(isActive(null, now)).toBe(false);
+  expect(isActive(undefined, now)).toBe(false);
+});
+
+test('downloadSummary describes the videos on the tablets', () => {
+  expect(downloadSummary([])).toBe('No tablet has downloaded it yet');
+  expect(downloadSummary([{ videos_ready: 5, videos_total: 8 }])).toBe('5 of 8 videos downloaded');
+  expect(
+    downloadSummary([
+      { videos_ready: 8, videos_total: 8 },
+      { videos_ready: 3, videos_total: 8 },
+    ])
+  ).toBe('2 tablets: 8/8 · 3/8 videos downloaded');
+  expect(downloadSummary([{ videos_ready: 0, videos_total: 0 }])).toBe('No videos to download');
 });
 
 test('copy names skip names already taken', () => {
@@ -254,7 +336,8 @@ test('copy names skip names already taken', () => {
 test('copyStudyRows gives the copy new ids and its own copies of every file', () => {
   const draft = readyDraft();
   const rows = toStudyRows(draft, STUDY_ID, pathsFor(draft));
-  const study = { ...rows.study, created_at: NOW, updated_at: NOW };
+  // An inactive original: the copy still gets the database default (active for a week).
+  const study = { ...rows.study, active_until: null, created_at: NOW, updated_at: NOW };
   const blocks = rows.blocks.map((block) => ({ ...block, created_at: NOW })).reverse();
   const NEW_ID = '00000000-0000-4000-8000-000000000002';
   const copy = copyStudyRows(study, blocks, NEW_ID, 'Copy');
