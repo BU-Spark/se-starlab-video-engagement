@@ -12,7 +12,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
-  themeColor: '#000000',
+  themeColor: '#3a3027',
 };
 
 export default function TabletLayout({ children }: { children: React.ReactNode }) {

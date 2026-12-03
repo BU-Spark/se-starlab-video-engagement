@@ -18,8 +18,11 @@ const study: StudyRow = {
   right_button_icon_path: S + '/icons/right.png',
   allow_swipe_back: true,
   allow_pausing: false,
+  show_comments: true,
+  eye_tracking: false,
   audio_record: false,
   camera_record: false,
+  active_until: NOW,
   created_at: NOW,
   updated_at: NOW,
 };
@@ -36,6 +39,7 @@ const block = (over: Partial<BlockRow>): BlockRow => ({
   file_name: null,
   title: null,
   description: null,
+  comments: null,
   prompt: null,
   options: null,
   created_at: NOW,
@@ -54,6 +58,10 @@ const blocks: BlockRow[] = [
     video_path: S + '/videos/x-cat.mp4',
     file_name: 'cat.mp4',
     title: 'My cat',
+    comments: [
+      { author: 'sam', text: 'So cute', likes: 12 },
+      { author: 'alex', text: 'lol' },
+    ],
   }),
 ];
 
@@ -75,6 +83,8 @@ describe('rowsToStudy', () => {
         swipeUp: true,
         responseButtons: true,
         pausing: false,
+        comments: true,
+        eyeTracking: false,
         audioRecord: false,
         cameraRecord: false,
       },
@@ -88,6 +98,10 @@ describe('rowsToStudy', () => {
           videoUrl: 'https://cdn/cat?sig',
           fileName: 'cat.mp4',
           title: 'My cat',
+          comments: [
+            { author: 'sam', text: 'So cute', likes: 12 },
+            { author: 'alex', text: 'lol' },
+          ],
         },
         { id: 'b3', label: 'survey1', type: 'survey', prompt: 'Fun?', options: ['Yes', 'No'] },
       ],
@@ -146,6 +160,8 @@ const run: RunResult = {
       videoEndAtIso: '2026-10-29T15:00:13.123Z',
       pauseCount: 2,
       pausedMs: 1450.6,
+      commentTimeMs: 3200.4,
+      commentsOpenMs: 4100.2,
       startedAtIso: '2026-10-29T15:00:05.000Z',
     },
   ],
@@ -161,6 +177,7 @@ describe('toSubmitRunPayload', () => {
       completed_at: '2026-10-29T15:04:00.000Z',
       recording_path: null,
       recording_started_at: null,
+      gaze_error: null,
       views: [
         {
           block_id: 'b2',
@@ -177,9 +194,51 @@ describe('toSubmitRunPayload', () => {
           video_end_at: '2026-10-29T15:00:13.123Z',
           pause_count: 2,
           paused_ms: 1451,
+          comment_time_ms: 3200,
+          comments_open_ms: 4100,
+          comment_likes: null,
+          written_comments: null,
+          gaze: null,
         },
       ],
     });
+  });
+
+  it("sends eye tracking: the calibration error and each video view's gaze samples", () => {
+    const tracked: RunResult = {
+      ...run,
+      gazeError: 0.06,
+      rows: [{ ...run.rows[0], gaze: [[120, 80, 0.5, 0.25]] }],
+    };
+    const payload = toSubmitRunPayload(tracked, 'rid');
+    expect(payload.gaze_error).toBe(0.06);
+    expect(payload.views[0].gaze).toEqual([[120, 80, 0.5, 0.25]]);
+  });
+});
+
+describe('comment likes and posts', () => {
+  it('numbers liked comments from 1 and sends what the participant wrote', () => {
+    const payload = toSubmitRunPayload(
+      {
+        ...run,
+        rows: [
+          {
+            ...run.rows[0],
+            commentLikes: [
+              { comment: 0, liked: true, timeMs: 900 },
+              { comment: 0, own: true, liked: true, timeMs: 2500 },
+            ],
+            writtenComments: [{ text: 'me too', timeMs: 2100 }],
+          },
+        ],
+      },
+      'rid'
+    );
+    expect(payload.views[0].comment_likes).toEqual([
+      { comment_number: 1, liked: true, time_ms: 900 },
+      { comment_number: 1, own: true, liked: true, time_ms: 2500 },
+    ]);
+    expect(payload.views[0].written_comments).toEqual([{ text: 'me too', time_ms: 2100 }]);
   });
 });
 

@@ -12,6 +12,7 @@
       "swipeUp": true,
       "responseButtons": true,
       "pausing": true,
+      "comments": true,
       "audioRecord": false,
       "cameraRecord": false
     },
@@ -29,7 +30,12 @@
         "videoUrl": "/mock/videos/sample1.mp4",
         "fileName": "sample1.mp4",
         "title": "Sample video one",
-        "description": "A short description of the first clip.\nCaptions can span more than one line."
+        "description": "A short description of the first clip.\nCaptions can span more than one line.",
+        "comments": [
+          { "author": "maya.lee", "text": "This made my day 😂", "likes": 1243 },
+          { "author": "jordan_k", "text": "Watched it three times already", "likes": 87 },
+          { "author": "sam", "text": "Where was this filmed?" }
+        ]
       },
       {
         "id": "b3",
@@ -44,7 +50,8 @@
         "label": "video2",
         "videoUrl": "/mock/videos/sample2.mp4",
         "fileName": "sample2.mp4",
-        "title": "Sample video two"
+        "title": "Sample video two",
+        "comments": [{ "author": "alex.r", "text": "Not sure about this one", "likes": 15200 }]
       },
       {
         "id": "b5",

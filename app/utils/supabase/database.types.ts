@@ -24,13 +24,29 @@ export interface StudyRow {
   right_button_icon_path: string | null;
   allow_swipe_back: boolean;
   allow_pausing: boolean;
+  /** Video blocks get a comments button that opens the block's researcher-written comments. */
+  show_comments: boolean;
+  /** Calibrate each participant's eyes with the front camera and record where on each video they look. */
+  eye_tracking: boolean;
   audio_record: boolean;
   camera_record: boolean;
+  /** The study is on the tablet while this is in the future; null means deactivated. */
+  active_until: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export type StudyInsert = Omit<StudyRow, 'created_at' | 'updated_at'>;
+/** active_until may be left out: the database default makes a new study active for 7 days. */
+export type StudyInsert = Omit<StudyRow, 'created_at' | 'updated_at' | 'active_until'> & {
+  active_until?: string | null;
+};
+
+/** A researcher-written comment in blocks.comments; `likes` is left out to hide the like count. */
+export interface CommentJson {
+  author: string;
+  text: string;
+  likes?: number;
+}
 
 /** public.blocks */
 export interface BlockRow {
@@ -51,6 +67,8 @@ export interface BlockRow {
   title: string | null;
   /** Caption body (video blocks only); null hides it. */
   description: string | null;
+  /** Comments shown in the tablet's comments panel (video blocks only); null = none. */
+  comments: CommentJson[] | null;
   /** Survey question (survey blocks only). */
   prompt: string | null;
   /** Survey response bubbles in display order (survey blocks only). */
@@ -73,6 +91,8 @@ export interface RunRow {
   recording_path: string | null;
   /** When the recorder started; set exactly when recording_path is. */
   recording_started_at: string | null;
+  /** Eye tracking calibration check: mean miss in screen widths; null when the run had no eye tracking. */
+  gaze_error: number | null;
 }
 
 /** Private Storage bucket for participant audio/camera recordings (tablet may only upload). */
@@ -104,7 +124,41 @@ export interface BlockViewRow {
   pause_count: number;
   /** Total ms paused by those taps. */
   paused_ms: number;
+  /** ms from block start to the first time the comments panel was opened; null if never. */
+  comment_time_ms: number | null;
+  /** Total ms the comments panel stayed open. */
+  comments_open_ms: number;
+  /** Likes and unlikes of the researcher's comments, in order; null if none (or the run predates them). */
+  comment_likes?: CommentLikeJson[] | null;
+  /** Comments the participant posted; null if none (or the run predates them). */
+  written_comments?: WrittenCommentJson[] | null;
+  /**
+   * Eye tracking on video blocks: [t_ms, video_ms, x, y] samples, x/y 0–1 on the video picture; null without
+   * eye tracking. Left out of list queries (it is large); see listGaze.
+   */
+  gaze?: GazeSampleJson[] | null;
 }
+
+/**
+ * A tap on a comment's heart. comment_number counts the video block's comments from 1, as listed in the study;
+ * with own = true it counts the participant's own comments on that video from 1 instead.
+ */
+export interface CommentLikeJson {
+  comment_number: number;
+  own?: boolean;
+  liked: boolean;
+  /** ms from block start */
+  time_ms: number;
+}
+
+/** A comment the participant posted; time_ms is from block start. */
+export interface WrittenCommentJson {
+  text: string;
+  time_ms: number;
+}
+
+/** [ms since the block appeared, video playback position in ms, x, y] with x, y 0–1 from the picture's top left. */
+export type GazeSampleJson = [number, number, number, number];
 
 /** Argument of public.submit_run(run jsonb): one run with its views, written atomically. */
 export interface SubmitRunPayload {
@@ -115,5 +169,6 @@ export interface SubmitRunPayload {
   completed_at: string | null;
   recording_path: string | null;
   recording_started_at: string | null;
+  gaze_error: number | null;
   views: Omit<BlockViewRow, 'id' | 'run_id'>[];
 }

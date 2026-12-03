@@ -8,6 +8,7 @@
  */
 
 import type { RunResult, Study } from '@/app/types';
+import type { MediaStatus } from '@/app/utils/preload/syncMedia';
 import { getSupabase, STUDY_MEDIA_BUCKET } from '@/app/utils/supabase/client';
 import { RUN_RECORDINGS_BUCKET, type BlockRow, type StudyRow } from '@/app/utils/supabase/database.types';
 import type { StudyRepository, StudySummary } from './StudyRepository';
@@ -19,6 +20,19 @@ import {
   toSubmitRunPayload,
   type MediaUrls,
 } from './supabaseMapping';
+
+const DEVICE_ID_KEY = 'tablet-device-id';
+
+/** A random name for this tablet, kept in its storage, so each tablet's download report replaces only its own. */
+function deviceId(): string {
+  let id = window.localStorage.getItem(DEVICE_ID_KEY);
+  if (!id) {
+    // Not crypto.randomUUID: it is missing over plain HTTP (LAN tests).
+    id = 'tablet-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    window.localStorage.setItem(DEVICE_ID_KEY, id);
+  }
+  return id;
+}
 
 /** Long enough to preload and run a session; files are downloaded before the participant starts. */
 const SIGNED_URL_SECONDS = 2 * 60 * 60;
@@ -40,9 +54,33 @@ async function signedUrls(paths: string[]): Promise<MediaUrls> {
 
 export const supabaseRepository: StudyRepository = {
   async listStudies(): Promise<StudySummary[]> {
-    const { data, error } = await client().from('studies').select('id,name').order('name');
+    // Inactive studies (deactivated, or not saved or run for a week) are not offered on the tablet.
+    const { data, error } = await client()
+      .from('studies')
+      .select('id,name')
+      .gt('active_until', new Date().toISOString())
+      .order('name');
     if (error) throw new Error(`Could not load studies: ${error.message}`);
     return (data ?? []) as StudySummary[];
+  },
+
+  watchStudies(onChange: () => void): () => void {
+    // A save writes the studies row first and the blocks after it, so wait for the writes to settle.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const changed = () => {
+      clearTimeout(timer);
+      timer = setTimeout(onChange, 2000);
+    };
+    const channel = client()
+      // A fresh name each time: React development mode subscribes, unsubscribes and subscribes again.
+      .channel('tablet-studies-' + Date.now() + '-' + Math.random().toString(36).slice(2))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studies' }, changed)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'blocks' }, changed)
+      .subscribe();
+    return () => {
+      clearTimeout(timer);
+      void client().removeChannel(channel);
+    };
   },
 
   async getStudy(id: string): Promise<Study> {
@@ -57,6 +95,16 @@ export const supabaseRepository: StudyRepository = {
     const row = study.data as StudyRow;
     const blockRows = (blocks.data ?? []) as BlockRow[];
     return rowsToStudy(row, blockRows, await signedUrls(mediaPathsOf(row, blockRows)));
+  },
+
+  async reportDownloads(status: MediaStatus): Promise<void> {
+    const downloads = Object.entries(status).map(([studyId, counts]) => ({
+      study_id: studyId,
+      videos_ready: counts.videosReady,
+      videos_total: counts.videos,
+    }));
+    const { error } = await client().rpc('report_downloads', { device: deviceId(), downloads });
+    if (error) throw new Error(`Could not report downloads: ${error.message}`);
   },
 
   async submitRun(run: RunResult, recording?: Blob | null): Promise<void> {

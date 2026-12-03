@@ -6,7 +6,18 @@ import { useCallback, useEffect, useState } from 'react';
 import Icon from './Icon';
 import ResearcherShell from './ResearcherShell';
 import { formatDateTime } from './format';
-import { deleteStudy, duplicateStudy, getSupabase, listStudies, type StudySummary } from './study-repository';
+import { downloadSummary, isActive } from './study-model';
+import {
+  deleteStudy,
+  duplicateStudy,
+  getSupabase,
+  listStudies,
+  listTabletDownloads,
+  setStudyActive,
+  watchTabletDownloads,
+  type StudySummary,
+  type TabletDownload,
+} from './study-repository';
 import styles from './StudyBuilder.module.css';
 import page from './ResearcherPages.module.css';
 
@@ -21,7 +32,10 @@ export default function StudyList() {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // null until loaded, or when the reports cannot be read: the list then just leaves the counts out.
+  const [downloads, setDownloads] = useState<TabletDownload[] | null>(null);
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -37,6 +51,18 @@ export default function StudyList() {
     void load();
   }, [load]);
 
+  // Tablet download counts, updated live while a tablet downloads.
+  useEffect(() => {
+    if (!supabase) return;
+    const loadDownloads = () =>
+      listTabletDownloads(supabase).then(setDownloads, (error) => {
+        console.warn('Could not load tablet downloads', error);
+        setDownloads(null);
+      });
+    void loadDownloads();
+    return watchTabletDownloads(supabase, () => void loadDownloads());
+  }, [supabase]);
+
   async function duplicate(study: StudySummary) {
     if (!supabase) return;
     setBusyId(study.id);
@@ -47,6 +73,27 @@ export default function StudyList() {
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Could not duplicate the study.');
       setBusyId(null);
+    }
+  }
+
+  async function toggleActive(study: StudySummary, active: boolean) {
+    if (!supabase) return;
+    setTogglingId(study.id);
+    setActionError(null);
+    try {
+      const { active_until } = await setStudyActive(supabase, study.id, active);
+      setState((current) =>
+        current.status === 'ready'
+          ? {
+              ...current,
+              studies: current.studies.map((row) => (row.id === study.id ? { ...row, active_until } : row)),
+            }
+          : current
+      );
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not change the study.');
+    } finally {
+      setTogglingId(null);
     }
   }
 
@@ -123,6 +170,7 @@ export default function StudyList() {
               <thead>
                 <tr>
                   <th scope="col">Study</th>
+                  <th scope="col">Tablet</th>
                   <th scope="col">Blocks</th>
                   <th scope="col">Runs</th>
                   <th scope="col">Last sync</th>
@@ -135,12 +183,54 @@ export default function StudyList() {
               <tbody>
                 {state.studies.map((study) => {
                   const hasRuns = study.runCount > 0;
+                  const active = isActive(study.active_until);
+                  const reports = downloads?.filter((report) => report.study_id === study.id) ?? [];
+                  const lastReport = reports.reduce<string | null>(
+                    (latest, report) => (!latest || report.updated_at > latest ? report.updated_at : latest),
+                    null
+                  );
                   return (
                     <tr key={study.id}>
                       <td data-label="Study">
                         <Link href={'/researcher/studies/' + study.id + '/edit'} className={page.primaryCell}>
                           {study.name}
                         </Link>
+                      </td>
+                      <td data-label="Tablet">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={active}
+                          aria-label={'Show ' + study.name + ' on the tablet'}
+                          className={page.switch}
+                          disabled={togglingId !== null}
+                          title={
+                            active
+                              ? 'On the tablet, which keeps its videos downloaded. Saving, activating or a participant run keeps it on for another week.'
+                              : 'Not on the tablet; its downloaded videos are removed. Activate it before a session.'
+                          }
+                          onClick={() => void toggleActive(study, !active)}
+                        >
+                          <span className={page.switchTrack} aria-hidden="true">
+                            <span className={page.switchThumb} />
+                          </span>
+                          {togglingId === study.id
+                            ? active
+                              ? 'Deactivating…'
+                              : 'Activating…'
+                            : active
+                              ? 'Active'
+                              : 'Inactive'}
+                        </button>
+                        {active && <div className={page.subtle}>until {formatDateTime(study.active_until)}</div>}
+                        {active && downloads && (
+                          <div
+                            className={page.subtle}
+                            title={lastReport ? 'Last reported by a tablet ' + formatDateTime(lastReport) : undefined}
+                          >
+                            {downloadSummary(reports)}
+                          </div>
+                        )}
                       </td>
                       <td data-label="Blocks">{study.blockCount}</td>
                       <td data-label="Runs">

@@ -1,4 +1,4 @@
-import type { LikeDislike, StudyControlSettings, StudyDisplaySettings } from '@/app/types';
+import type { LikeDislike, StudyControlSettings, StudyDisplaySettings, VideoComment } from '@/app/types';
 
 export interface VideoSlideProps {
   /** Preloaded object URL (falls back to the network URL if preloading was skipped) */
@@ -13,6 +13,22 @@ export interface VideoSlideProps {
   title?: string;
   /** Caption body from the video block; hidden when blank */
   description?: string;
+  /** Researcher-written comments listed in the comments panel (shown when `controls.comments` is on) */
+  comments?: VideoComment[];
+  /** The participant opened the comments panel; `timeStamp` is on the performance.now() clock */
+  onCommentsOpen?: (timeStamp: number) => void;
+  /** The participant closed the comments panel; `timeStamp` is on the performance.now() clock */
+  onCommentsClose?: (timeStamp: number) => void;
+  /** Positions (in `comments`) of the comments the participant has liked this session */
+  likedComments?: number[];
+  /** Comments the participant posted on this video this session, oldest first */
+  writtenComments?: string[];
+  /** Positions (in `writtenComments`) of the participant's own comments they have liked */
+  likedWrittenComments?: number[];
+  /** The participant tapped a comment's heart (`own` = one of their own); `timeStamp` is on the performance.now() clock */
+  onCommentLike?: (comment: number, liked: boolean, timeStamp: number, own: boolean) => void;
+  /** The participant posted a comment; `timeStamp` is on the performance.now() clock */
+  onCommentPost?: (text: string, timeStamp: number) => void;
   /** Like or Dislike if already pressed during this viewing; both buttons lock once set */
   response: LikeDislike | null;
   /** `timeStamp` is the touch time on the performance.now() clock */

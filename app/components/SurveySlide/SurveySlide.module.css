@@ -6,10 +6,10 @@
   justify-content: center;
   gap: 2rem;
   padding: 2.5rem 1.75rem;
-  background: radial-gradient(120% 80% at 50% 0%, #2a2a2e 0%, #0d0d0f 70%);
-  color: #fff;
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Roboto, Arial, sans-serif;
+  background: rgba(36, 28, 20, 0.35);
+  color: var(--ink, #fff);
+  font-family: inherit;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .prompt {
@@ -32,9 +32,9 @@
   justify-content: center;
   min-height: 3.75rem;
   padding: 0 1.25rem;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  border: 1.5px solid var(--outline, rgba(255, 255, 255, 0.25));
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--shade, rgba(255, 255, 255, 0.08));
   color: inherit;
   font: inherit;
   font-size: 1.2rem;
@@ -53,5 +53,7 @@
 
 .selected {
   border-color: transparent;
-  background: linear-gradient(90deg, #fe2c55 0%, #ff6a3d 100%);
+  background: var(--gold, #d9b46a);
+  color: #3a3027;
+  text-shadow: none;
 }

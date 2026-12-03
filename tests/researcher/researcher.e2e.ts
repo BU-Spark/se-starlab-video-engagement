@@ -33,8 +33,8 @@ test('1. The real page opens and its settings can be edited', async ({ page }) =
   await expect(page.getByRole('switch', { name: /comment|share|save/i })).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Swipe back', exact: true })).toHaveAttribute('aria-checked', 'true');
 
-  await page.getByLabel('Left button icon', { exact: true }).setInputFiles(fixture('button-icon.svg'));
-  const icon = page.getByAltText('Left button preview', { exact: true });
+  await page.getByLabel('Dislike button icon', { exact: true }).setInputFiles(fixture('button-icon.svg'));
+  const icon = page.getByAltText('Dislike button preview', { exact: true });
   await expect(icon).toBeVisible();
   await expect.poll(() => icon.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 

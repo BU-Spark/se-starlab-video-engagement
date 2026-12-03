@@ -2,14 +2,31 @@
 
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import GazeHeatmap from './GazeHeatmap';
 import Icon from './Icon';
 import ResearcherShell from './ResearcherShell';
 import { buildRunsCsv, buildRunsZip, csvFileName, downloadCsv, downloadZip, zipFileName } from './csv';
-import type { BlockViewRow, RunRow } from '@/app/utils/supabase/database.types';
+import type { BlockViewRow, CommentLikeJson, RunRow } from '@/app/utils/supabase/database.types';
 import { formatClock, formatDateTime, formatDuration, formatMs } from './format';
 import { getStudy, getSupabase, listBlockViews, listRuns, recordingUrl, type LoadedStudy } from './study-repository';
 import styles from './StudyBuilder.module.css';
 import page from './ResearcherPages.module.css';
+
+/**
+ * The comments still liked when the participant left the video, as "#1, #3" (counted from 1, as in the study);
+ * their own comments as "own #1".
+ */
+function likedCommentsText(likes: CommentLikeJson[] | null | undefined): string {
+  const liked = new Set<string>();
+  for (const like of likes ?? []) {
+    const key = (like.own ? 'own #' : '#') + like.comment_number;
+    if (like.liked) liked.add(key);
+    else liked.delete(key);
+  }
+  // The study's comments first, then the participant's own, each in number order.
+  const order = (key: string) => (key.startsWith('own') ? 100000 : 0) + Number(key.slice(key.indexOf('#') + 1));
+  return liked.size ? [...liked].sort((a, b) => order(a) - order(b)).join(', ') : '—';
+}
 
 type Filter = 'all' | 'completed' | 'incomplete';
 
@@ -324,6 +341,9 @@ export default function RunData({ studyId }: { studyId: string }) {
                                         <th scope="col">Video start</th>
                                         <th scope="col">Video end</th>
                                         <th scope="col">Paused</th>
+                                        <th scope="col">Comments</th>
+                                        <th scope="col">Liked comments</th>
+                                        <th scope="col">Wrote</th>
                                       </tr>
                                     </thead>
                                     <tbody>
@@ -351,6 +371,25 @@ export default function RunData({ studyId }: { studyId: string }) {
                                               ? view.pause_count + '× · ' + formatMs(view.paused_ms)
                                               : '—'}
                                           </td>
+                                          <td>
+                                            {view.comment_time_ms !== null && view.comment_time_ms !== undefined
+                                              ? 'Opened at ' +
+                                                formatMs(view.comment_time_ms) +
+                                                ' · ' +
+                                                formatMs(view.comments_open_ms ?? 0) +
+                                                ' open'
+                                              : '—'}
+                                          </td>
+                                          <td>{likedCommentsText(view.comment_likes)}</td>
+                                          <td className={styles.wroteCell}>
+                                            {view.written_comments?.length
+                                              ? view.written_comments.map((c, i) => (
+                                                  <p key={i}>
+                                                    “{c.text}” · {formatMs(c.time_ms)}
+                                                  </p>
+                                                ))
+                                              : '—'}
+                                          </td>
                                         </tr>
                                       ))}
                                     </tbody>
@@ -366,6 +405,14 @@ export default function RunData({ studyId }: { studyId: string }) {
                 </tbody>
               </table>
             </div>
+          )}
+          {(state.loaded.study.eye_tracking || state.runs.some((run) => run.gaze_error !== null)) && (
+            <GazeHeatmap
+              supabase={supabase}
+              blocks={state.loaded.blocks}
+              runs={state.runs}
+              studyName={state.loaded.study.name}
+            />
           )}
         </>
       )}

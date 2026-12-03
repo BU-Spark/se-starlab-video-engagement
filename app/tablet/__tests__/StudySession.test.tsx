@@ -61,6 +61,25 @@ describe('StudySession', () => {
     expect(run.rows.every((r) => r.watchTimeMs >= 0)).toBe(true);
   });
 
+  it("keeps a video's Like shown and locked when the participant comes back to it", () => {
+    render(
+      <StudySession
+        study={study}
+        blocks={study.blocks}
+        participantId="P1"
+        startedAtIso="2026-10-16T00:00:00.000Z"
+        media={new Map([['/v1.mp4', 'blob:v1']])}
+        onComplete={jest.fn()}
+      />
+    );
+    next();
+    fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+    next();
+    back();
+    expect(screen.getByRole('button', { name: 'Like' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Dislike' })).toBeDisabled();
+  });
+
   it('uses the preloaded blob URL for videos', () => {
     const { container } = render(
       <StudySession
