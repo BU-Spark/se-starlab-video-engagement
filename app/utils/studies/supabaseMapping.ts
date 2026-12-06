@@ -10,6 +10,7 @@
 
 import type { Block, BlockResult, RunResult, Study, VideoComment } from '@/app/types';
 import type { BlockRow, CommentJson, StudyRow, SubmitRunPayload } from '@/app/utils/supabase/database.types';
+import { parseCount } from '@/app/utils/counts';
 
 /**
  * Storage path → downloadable URL (signed for a private bucket). Every referenced path must be present:
@@ -27,12 +28,19 @@ function toComment(comment: CommentJson): VideoComment {
   return {
     author: comment.author ?? '',
     text: comment.text ?? '',
-    ...(typeof comment.likes === 'number' ? { likes: comment.likes } : {}),
+    ...(typeof comment.likes === 'number' || typeof comment.likes === 'string' ? { likes: comment.likes } : {}),
   };
 }
 
 function toBlock(row: BlockRow, urls: MediaUrls): Block {
-  const base = { id: row.id, label: row.label, ...(row.random_group ? { randomGroup: row.random_group } : {}) };
+  const base = {
+    id: row.id,
+    label: row.label,
+    ...(row.random_group ? { randomGroup: row.random_group } : {}),
+    ...(row.locked ? { locked: true } : {}),
+  };
+  const likeCount = parseCount(row.like_count ?? '');
+  const dislikeCount = parseCount(row.dislike_count ?? '');
   switch (row.type) {
     case 'video': {
       if (!row.video_path) throw new Error(`Video block "${row.label}" has no video file.`);
@@ -44,6 +52,8 @@ function toBlock(row: BlockRow, urls: MediaUrls): Block {
         ...(row.title ? { title: row.title } : {}),
         ...(row.description ? { description: row.description } : {}),
         ...(row.comments?.length ? { comments: row.comments.map(toComment) } : {}),
+        ...(likeCount != null ? { likeCount } : {}),
+        ...(dislikeCount != null ? { dislikeCount } : {}),
       };
     }
     case 'survey':

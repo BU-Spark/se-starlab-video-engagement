@@ -43,10 +43,12 @@ interface BaseBlock {
   /** Name used in the data output, e.g. "instruction1" */
   label: string;
   /**
-   * Advanced randomization: blocks sharing a randomGroup are shuffled among themselves
-   * while every other block keeps its position.
+   * Advanced randomization: blocks sharing a randomGroup form a group; the groups trade places as whole
+   * units (their inside order is kept) while every block without a group keeps its position.
    */
   randomGroup?: string;
+  /** With `randomized`, a locked block keeps its position and only the unlocked blocks are shuffled. */
+  locked?: boolean;
 }
 
 export interface InstructionsBlock extends BaseBlock {
@@ -58,8 +60,8 @@ export interface InstructionsBlock extends BaseBlock {
 export interface VideoComment {
   author: string;
   text: string;
-  /** Like count shown next to the comment; omit to hide */
-  likes?: number;
+  /** Like count shown next to the comment: a number, or a short form such as "1.2K" (app/utils/counts.ts); omit to hide */
+  likes?: number | string;
 }
 
 export interface VideoBlock extends BaseBlock {
@@ -75,6 +77,10 @@ export interface VideoBlock extends BaseBlock {
   description?: string;
   /** Listed in the comments panel when the study shows comments; omit or empty for "No comments yet" */
   comments?: VideoComment[];
+  /** Count shown under the Like button instead of the word "Like" (see app/utils/counts.ts); omit for the word */
+  likeCount?: number | string;
+  /** Count shown under the Dislike button instead of the word "Dislike"; omit for the word */
+  dislikeCount?: number | string;
 }
 
 export interface SurveyBlock extends BaseBlock {
@@ -88,7 +94,7 @@ export type Block = InstructionsBlock | VideoBlock | SurveyBlock;
 export interface Study {
   id: string;
   name: string;
-  /** Shuffle all blocks. When off, randomGroup (if set) still shuffles within groups. */
+  /** Shuffle all blocks (except locked ones). When off, blocks with a randomGroup are shuffled group by group. */
   randomized: boolean;
   display: StudyDisplaySettings;
   controls: StudyControlSettings;

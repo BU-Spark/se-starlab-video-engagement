@@ -160,14 +160,16 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
     }
 
     case 'button': {
-      // Video response buttons: only the first press counts and it cannot be switched.
-      if (!state.current || state.current.likeDislike !== null) return state;
+      // Video response buttons: the participant may switch between Like and Dislike, and tapping the chosen
+      // one again takes it back. The data keeps the final choice and the time of the first tap.
+      if (!state.current) return state;
+      const { current } = state;
       return {
         ...state,
         current: {
-          ...state.current,
-          likeDislike: action.choice,
-          likeDislikeTimeMs: Math.round(action.now - state.current.startedAt),
+          ...current,
+          likeDislike: current.likeDislike === action.choice ? null : action.choice,
+          likeDislikeTimeMs: current.likeDislikeTimeMs ?? Math.round(action.now - current.startedAt),
         },
       };
     }

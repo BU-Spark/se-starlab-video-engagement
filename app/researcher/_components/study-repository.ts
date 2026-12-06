@@ -3,6 +3,7 @@ import {
   RUN_RECORDINGS_BUCKET,
   type BlockRow,
   type BlockViewRow,
+  type InviteRow,
   type GazeSampleJson,
   type RunRow,
   type StudyRow,
@@ -236,10 +237,71 @@ export async function signPaths(supabase: SupabaseClient, paths: string[]): Prom
 }
 
 /** A short-lived link to a participant recording (private run-recordings bucket). */
+/** The recording file itself, for saving to the researcher's computer. */
+export async function downloadRecording(supabase: SupabaseClient, path: string): Promise<Blob> {
+  const { data, error } = await supabase.storage.from(RUN_RECORDINGS_BUCKET).download(path);
+  if (error || !data) throw new SaveStudyError('Could not download the recording: ' + (error?.message ?? 'no file'));
+  return data;
+}
+
 export async function recordingUrl(supabase: SupabaseClient, path: string): Promise<string> {
   const { data, error } = await supabase.storage.from(RUN_RECORDINGS_BUCKET).createSignedUrl(path, 60 * 60);
   if (error || !data) throw new SaveStudyError('Could not open the recording: ' + (error?.message ?? 'no link'));
   return data.signedUrl;
+}
+
+/**
+ * Deletes participant data: whole runs (their block views go with them) or only their recordings.
+ * The recording files are removed from Storage first, so a failure never leaves a recording behind for a
+ * run that is gone; trying again finishes the job.
+ */
+export async function deleteRunData(
+  supabase: SupabaseClient,
+  runs: Pick<RunRow, 'id' | 'recording_path'>[],
+  what: 'runs' | 'recordings'
+): Promise<void> {
+  const paths = runs.flatMap((run) => (run.recording_path ? [run.recording_path] : []));
+  if (paths.length) {
+    const { error } = await supabase.storage.from(RUN_RECORDINGS_BUCKET).remove(paths);
+    if (error) throw new SaveStudyError('Could not delete the recordings: ' + error.message);
+  }
+  if (what === 'recordings' && !paths.length) return;
+  const { error } = await supabase.rpc(what === 'runs' ? 'delete_runs' : 'clear_recordings', {
+    run_ids: runs.map((run) => run.id),
+  });
+  if (error)
+    throw new SaveStudyError(
+      'Could not delete the ' + (what === 'runs' ? 'runs' : 'recordings') + ': ' + error.message
+    );
+}
+
+/** Every invite code, newest first (each researcher sees the whole team's). */
+export async function listInvites(supabase: SupabaseClient): Promise<InviteRow[]> {
+  const { data, error } = await supabase.from('invite_codes').select('*').order('created_at', { ascending: false });
+  if (error) throw new SaveStudyError('Could not load the invite codes: ' + error.message);
+  return (data ?? []) as InviteRow[];
+}
+
+/** A new one-time invite code from the signed-in researcher. */
+export async function createInvite(supabase: SupabaseClient): Promise<string> {
+  const { data, error } = await supabase.rpc('create_invite');
+  if (error || typeof data !== 'string') {
+    throw new SaveStudyError('Could not create an invite code: ' + (error?.message ?? 'no code returned'));
+  }
+  return data;
+}
+
+/** Takes back an invite code nobody has used yet. */
+export async function revokeInvite(supabase: SupabaseClient, code: string): Promise<void> {
+  const { error } = await supabase.rpc('revoke_invite', { invite: code });
+  if (error) throw new SaveStudyError('Could not revoke the invite code: ' + error.message);
+}
+
+/** For the sign-up page: who a still-valid code is from, or null when it cannot be used. */
+export async function inviteInfo(supabase: SupabaseClient, code: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('invite_info', { invite: code });
+  if (error) throw new SaveStudyError('Could not check the invite code: ' + error.message);
+  return typeof data === 'string' ? data : null;
 }
 
 export async function listRuns(supabase: SupabaseClient, studyId: string): Promise<RunRow[]> {

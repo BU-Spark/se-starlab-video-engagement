@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { orderBlocks } from '@/app/utils/runner';
 import BlockLibrary, {
   blockInfo,
   PositionSelect,
@@ -11,7 +12,9 @@ import BlockLibrary, {
   peekImport,
   type LibrarySelection,
 } from './BlockLibrary';
+import GroupAssigner from './GroupAssigner';
 import Icon from './Icon';
+import { groupTint, useCardFlip } from './useCardFlip';
 import ResearcherShell from './ResearcherShell';
 import {
   buttonKeys,
@@ -130,6 +133,11 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
   const [supabase] = useState(getSupabase);
   const previewUrls = useRef(new Set<string>());
   const addButton = useRef<HTMLButtonElement>(null);
+  // Shuffle preview: one example participant order (block ids), shown by moving the cards; null = your order.
+  const [preview, setPreview] = useState<string[] | null>(null);
+  const flip = useCardFlip(preview);
+  const groupNames = draft.blocks.map((block) => block.random_group.trim()).filter(Boolean);
+  const [assigningGroups, setAssigningGroups] = useState(false);
   const errors = {
     ...Object.fromEntries(Object.entries(validateStudy(draft)).filter(([key]) => touched[key])),
     ...fileErrors,
@@ -297,6 +305,31 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
     update((current) => ({ ...current, blocks }));
   }
 
+  // Any edit (or another randomization mode) ends the preview, so it never shows a stale order.
+  useEffect(() => {
+    setPreview(null);
+  }, [draft.blocks, draft.settings.randomization]);
+
+  /** Orders the cards as one participant would see them, using the tablet's own shuffle. */
+  function shufflePreview() {
+    const mode = draft.settings.randomization;
+    const order = orderBlocks(
+      draft.blocks.map((block) => ({
+        id: block.id,
+        locked: mode === 'all' && block.locked,
+        randomGroup: mode === 'groups' ? block.random_group.trim() || undefined : undefined,
+      })),
+      mode === 'all'
+    ).map((block) => block.id);
+    flip.remember();
+    setPreview(order);
+  }
+
+  function endPreview() {
+    flip.remember();
+    setPreview(null);
+  }
+
   function removeBlock(block: DraftBlock) {
     if (block.type === 'video') {
       release(block.media);
@@ -308,7 +341,7 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
   }
 
   function touchField(id: string) {
-    const suffix = /^([0-9a-f-]{36})-(body|prompt|label|author|text|likes)$/i.exec(id);
+    const suffix = /^([0-9a-f-]{36})-(body|prompt|label|author|text|likes|like_count|dislike_count)$/i.exec(id);
     const key =
       id === 'study-name'
         ? 'name'
@@ -508,7 +541,12 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
           </>
         )}
         {draft.settings.randomization === 'groups' && block.random_group.trim() && (
-          <span className={styles.tileMeta}>Random group {block.random_group.trim()}</span>
+          <span className={styles.groupChip} style={{ color: groupTint(block.random_group.trim(), groupNames).text }}>
+            Group {block.random_group.trim()}
+          </span>
+        )}
+        {draft.settings.randomization === 'all' && block.locked && (
+          <span className={styles.tileMeta}>Locked in position</span>
         )}
       </>
     );
@@ -674,6 +712,33 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                 />
               </div>
             </div>
+            {draft.settings.show_response_buttons && (
+              <div className={styles.captionFields}>
+                {(
+                  [
+                    ['like_count', 'Like count'],
+                    ['dislike_count', 'Dislike count'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div className={styles.field} key={key}>
+                    <label htmlFor={block.id + '-' + key}>{label}</label>
+                    <input
+                      id={block.id + '-' + key}
+                      value={block[key]}
+                      placeholder="e.g. 1234 or 1.2K (blank shows the word)"
+                      autoComplete="off"
+                      inputMode="text"
+                      onChange={(e) =>
+                        updateBlock(block.id, (b) => (b.type === 'video' ? { ...b, [key]: e.target.value } : b))
+                      }
+                      aria-invalid={!!inputError(key)}
+                      aria-describedby={inputError(key) ? block.id + '-' + key + '-error' : undefined}
+                    />
+                    <FieldError id={block.id + '-' + key + '-error'} message={inputError(key)} />
+                  </div>
+                ))}
+              </div>
+            )}
             {commentsEditor(block, index)}
           </>
         )}
@@ -1247,8 +1312,37 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                   <Icon name="copy" size={16} />
                   Import from library
                 </button>
+                {draft.settings.randomization === 'groups' && draft.blocks.length > 1 && !preview && (
+                  <button className={styles.secondaryButton} type="button" onClick={() => setAssigningGroups(true)}>
+                    <Icon name="edit" size={16} />
+                    Assign groups
+                  </button>
+                )}
+                {draft.settings.randomization !== 'off' && draft.blocks.length > 1 && (
+                  <button className={styles.secondaryButton} type="button" onClick={shufflePreview}>
+                    <Icon name="arrowRight" size={16} />
+                    {preview ? 'Shuffle again' : 'Shuffle preview'}
+                  </button>
+                )}
+                {preview && (
+                  <button className={styles.primaryButton} type="button" onClick={endPreview}>
+                    Back to my order
+                  </button>
+                )}
               </div>
             </div>
+            {preview && (
+              <div className={styles.saveSuccess} role="status">
+                <Icon name="info" size={17} />
+                <p>
+                  One example of the order a participant sees. Every participant gets a new shuffle;
+                  {draft.settings.randomization === 'all'
+                    ? ' locked blocks stay in place.'
+                    : ' the groups trade places, keeping the order inside each group.'}{' '}
+                  Editing is paused until you go back to your order.
+                </p>
+              </div>
+            )}
             {importNotice && (
               <div className={styles.saveSuccess} role="status">
                 <Icon name="copy" size={17} />
@@ -1270,128 +1364,170 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
             {draft.blocks.length > 0 && showBlockPicker && blockPicker()}
             <FieldError id="blocks-error" message={errors.blocks} />
 
-            <ol className={styles.blockGrid} aria-label="Block order">
-              {draft.blocks.map((block, index) => {
-                const info = blockInfo[block.type];
-                const needsAttention = blockHasErrors(block);
-                return (
-                  <li
-                    key={block.id}
-                    id={'block-' + block.id}
-                    className={clsx(
-                      styles.blockTile,
-                      dragId === block.id && styles.dragging,
-                      dropTarget?.id === block.id && dropTarget.side === 'before' && styles.dropBefore,
-                      dropTarget?.id === block.id && dropTarget.side === 'after' && styles.dropAfter
-                    )}
-                    aria-label={'Block ' + (index + 1) + ': ' + info.title}
-                    draggable={!locked}
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = 'move';
-                      e.dataTransfer.setData('text/plain', block.id);
-                      setDragId(block.id);
-                    }}
-                    onDragOver={(e) => {
-                      if (!dragId) return;
-                      e.preventDefault();
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const side = e.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
-                      if (dropTarget?.id !== block.id || dropTarget.side !== side)
-                        setDropTarget({ id: block.id, side });
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (dragId && dropTarget) dropBlock(dragId, dropTarget.id, dropTarget.side);
-                      setDragId(null);
-                      setDropTarget(null);
-                    }}
-                    onDragEnd={() => {
-                      setDragId(null);
-                      setDropTarget(null);
-                    }}
-                  >
-                    <div className={styles.tileHeader}>
-                      <span className={styles.dragHandle} title="Drag to reorder" aria-hidden="true">
-                        <Icon name="grip" size={16} />
-                      </span>
-                      <span className={styles.blockNumber}>{String(index + 1).padStart(2, '0')}</span>
-                      <span className={styles.blockType} data-type={block.type}>
-                        <Icon name={info.icon} size={15} />
-                        {info.title}
-                      </span>
-                      <span className={styles.blockCardSpacer} />
-                      <button
-                        className={styles.iconButton}
-                        type="button"
-                        disabled={index === 0}
-                        aria-label={'Move block ' + (index + 1) + ' earlier'}
-                        onClick={() =>
-                          update((current) => ({ ...current, blocks: moveBlock(current.blocks, block.id, -1) }))
-                        }
-                      >
-                        <Icon name="arrowLeft" size={15} />
-                      </button>
-                      <button
-                        className={styles.iconButton}
-                        type="button"
-                        disabled={index === draft.blocks.length - 1}
-                        aria-label={'Move block ' + (index + 1) + ' later'}
-                        onClick={() =>
-                          update((current) => ({ ...current, blocks: moveBlock(current.blocks, block.id, 1) }))
-                        }
-                      >
-                        <Icon name="arrowRight" size={15} />
-                      </button>
-                      <button
-                        className={styles.iconButton}
-                        type="button"
-                        aria-label={'Edit block ' + (index + 1)}
-                        onClick={() => setEditingId(block.id)}
-                      >
-                        <Icon name="edit" size={15} />
-                      </button>
-                      <button
-                        className={styles.iconButton}
-                        type="button"
-                        aria-label={'Duplicate block ' + (index + 1)}
-                        title="Duplicate"
-                        onClick={() => copyBlock(block)}
-                      >
-                        <Icon name="copy" size={15} />
-                      </button>
-                      <button
-                        className={styles.deleteButton}
-                        type="button"
-                        aria-label={'Delete block ' + (index + 1)}
-                        aria-expanded={confirmDelete === block.id}
-                        onClick={() => setConfirmDelete(confirmDelete === block.id ? null : block.id)}
-                      >
-                        <Icon name="trash" size={15} />
-                      </button>
-                    </div>
-                    {confirmDelete === block.id && (
-                      <div role="group" aria-label="Confirm block deletion" className={styles.deleteConfirmation}>
-                        <span>Delete this block?</span>
-                        <button type="button" onClick={() => setConfirmDelete(null)}>
-                          Cancel
+            <ol
+              className={clsx(styles.blockGrid, preview && styles.previewing)}
+              aria-label={preview ? 'Example participant order' : 'Block order'}
+            >
+              {(preview ? preview.flatMap((id) => draft.blocks.filter((block) => block.id === id)) : draft.blocks).map(
+                (block, index) => {
+                  const yourPosition = draft.blocks.indexOf(block);
+                  const info = blockInfo[block.type];
+                  const needsAttention = blockHasErrors(block);
+                  return (
+                    <li
+                      key={block.id}
+                      ref={flip.cardRef(block.id)}
+                      style={
+                        draft.settings.randomization === 'groups' && block.random_group.trim()
+                          ? (() => {
+                              const tint = groupTint(block.random_group.trim(), groupNames);
+                              return { background: tint.background, borderColor: tint.border };
+                            })()
+                          : undefined
+                      }
+                      inert={!!preview}
+                      id={'block-' + block.id}
+                      className={clsx(
+                        styles.blockTile,
+                        dragId === block.id && styles.dragging,
+                        dropTarget?.id === block.id && dropTarget.side === 'before' && styles.dropBefore,
+                        dropTarget?.id === block.id && dropTarget.side === 'after' && styles.dropAfter
+                      )}
+                      aria-label={'Block ' + (index + 1) + ': ' + info.title}
+                      draggable={!locked && !preview}
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', block.id);
+                        setDragId(block.id);
+                      }}
+                      onDragOver={(e) => {
+                        if (!dragId) return;
+                        e.preventDefault();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const side = e.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+                        if (dropTarget?.id !== block.id || dropTarget.side !== side)
+                          setDropTarget({ id: block.id, side });
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (dragId && dropTarget) dropBlock(dragId, dropTarget.id, dropTarget.side);
+                        setDragId(null);
+                        setDropTarget(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragId(null);
+                        setDropTarget(null);
+                      }}
+                    >
+                      <div className={styles.tileHeader}>
+                        <span className={styles.dragHandle} title="Drag to reorder" aria-hidden="true">
+                          <Icon name="grip" size={16} />
+                        </span>
+                        <span className={styles.blockNumber}>{String(index + 1).padStart(2, '0')}</span>
+                        {preview && block.locked && draft.settings.randomization === 'all' && (
+                          <span className={styles.movedFrom} title="Locked: never shuffled">
+                            <Icon name="lock" size={11} /> locked
+                          </span>
+                        )}
+                        {preview && yourPosition !== index && (
+                          <span className={styles.movedFrom}>was {String(yourPosition + 1).padStart(2, '0')}</span>
+                        )}
+                        <span className={styles.blockType} data-type={block.type}>
+                          <Icon name={info.icon} size={15} />
+                          {info.title}
+                        </span>
+                        <span className={styles.blockCardSpacer} />
+                        {draft.settings.randomization === 'all' && (
+                          <button
+                            className={block.locked ? styles.lockButtonOn : styles.iconButton}
+                            type="button"
+                            aria-pressed={block.locked}
+                            aria-label={'Lock block ' + (index + 1) + ' in its position'}
+                            title={
+                              block.locked
+                                ? 'Locked: stays at position ' +
+                                  (index + 1) +
+                                  ' for every participant. Click to shuffle it.'
+                                : 'Shuffled. Click to keep it at position ' + (index + 1) + '.'
+                            }
+                            onClick={() => updateBlock(block.id, (b) => ({ ...b, locked: !b.locked }))}
+                          >
+                            <Icon name={block.locked ? 'lock' : 'unlock'} size={15} />
+                          </button>
+                        )}
+                        <button
+                          className={styles.iconButton}
+                          type="button"
+                          disabled={index === 0}
+                          aria-label={'Move block ' + (index + 1) + ' earlier'}
+                          onClick={() =>
+                            update((current) => ({ ...current, blocks: moveBlock(current.blocks, block.id, -1) }))
+                          }
+                        >
+                          <Icon name="arrowLeft" size={15} />
                         </button>
-                        <button type="button" className={styles.confirmDelete} onClick={() => removeBlock(block)}>
-                          Delete block
+                        <button
+                          className={styles.iconButton}
+                          type="button"
+                          disabled={index === draft.blocks.length - 1}
+                          aria-label={'Move block ' + (index + 1) + ' later'}
+                          onClick={() =>
+                            update((current) => ({ ...current, blocks: moveBlock(current.blocks, block.id, 1) }))
+                          }
+                        >
+                          <Icon name="arrowRight" size={15} />
+                        </button>
+                        <button
+                          className={styles.iconButton}
+                          type="button"
+                          aria-label={'Edit block ' + (index + 1)}
+                          onClick={() => setEditingId(block.id)}
+                        >
+                          <Icon name="edit" size={15} />
+                        </button>
+                        <button
+                          className={styles.iconButton}
+                          type="button"
+                          aria-label={'Duplicate block ' + (index + 1)}
+                          title="Duplicate"
+                          onClick={() => copyBlock(block)}
+                        >
+                          <Icon name="copy" size={15} />
+                        </button>
+                        <button
+                          className={styles.deleteButton}
+                          type="button"
+                          aria-label={'Delete block ' + (index + 1)}
+                          aria-expanded={confirmDelete === block.id}
+                          onClick={() => setConfirmDelete(confirmDelete === block.id ? null : block.id)}
+                        >
+                          <Icon name="trash" size={15} />
                         </button>
                       </div>
-                    )}
-                    <button
-                      type="button"
-                      className={styles.tileBody}
-                      onClick={() => setEditingId(block.id)}
-                      aria-label={'Open block ' + (index + 1) + ': ' + (block.label || 'untitled')}
-                    >
-                      {blockSummary(block)}
-                      {needsAttention && <span className={styles.tileWarning}>Needs attention</span>}
-                    </button>
-                  </li>
-                );
-              })}
+                      {confirmDelete === block.id && (
+                        <div role="group" aria-label="Confirm block deletion" className={styles.deleteConfirmation}>
+                          <span>Delete this block?</span>
+                          <button type="button" onClick={() => setConfirmDelete(null)}>
+                            Cancel
+                          </button>
+                          <button type="button" className={styles.confirmDelete} onClick={() => removeBlock(block)}>
+                            Delete block
+                          </button>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        className={styles.tileBody}
+                        onClick={() => setEditingId(block.id)}
+                        aria-label={'Open block ' + (index + 1) + ': ' + (block.label || 'untitled')}
+                      >
+                        {blockSummary(block)}
+                        {needsAttention && <span className={styles.tileWarning}>Needs attention</span>}
+                      </button>
+                    </li>
+                  );
+                }
+              )}
             </ol>
             {draft.blocks.length > 0 && (
               <button
@@ -1408,6 +1544,23 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
               </button>
             )}
           </section>
+          {assigningGroups && (
+            <GroupAssigner
+              blocks={draft.blocks}
+              onCancel={() => setAssigningGroups(false)}
+              onApply={(groups) => {
+                update((current) => ({
+                  ...current,
+                  blocks: current.blocks.map((block) =>
+                    (groups[block.id] ?? block.random_group) === block.random_group
+                      ? block
+                      : { ...block, random_group: groups[block.id] ?? '' }
+                  ),
+                }));
+                setAssigningGroups(false);
+              }}
+            />
+          )}
           {editingBlock && (
             <div
               className={styles.modalBackdrop}

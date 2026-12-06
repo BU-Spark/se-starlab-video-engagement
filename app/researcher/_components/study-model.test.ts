@@ -1,3 +1,4 @@
+import { COUNT_HINT } from '@/app/utils/counts';
 import {
   ACTIVE_DAYS,
   activeUntil,
@@ -129,16 +130,48 @@ test('video comments are saved in order, trimmed, with like counts only where gi
   expect(toStudyRows(draft, STUDY_ID, pathsFor(draft)).blocks[1].comments).toBeNull();
 });
 
-test('every comment needs a name and text, and likes must be a whole number', () => {
+test('every comment needs a name and text, and likes must be a count', () => {
   const draft = readyDraft();
-  const video = withComments(draft, ['', 'hi', ''], ['sam', ' ', '12.5'], ['alex', 'ok', '-3']);
+  const video = withComments(draft, ['', 'hi', ''], ['sam', ' ', '12.5'], ['alex', 'ok', '-3'], ['kim', 'ok', '1.2k']);
   const [a, b, c] = video.type === 'video' ? video.comments : [];
   expect(validateStudy(draft)).toEqual({
     [a.id + '.author']: 'Enter a name.',
     [b.id + '.text']: 'Enter the comment text.',
-    [b.id + '.likes']: 'Use a whole number, or leave blank to hide likes.',
-    [c.id + '.likes']: 'Use a whole number, or leave blank to hide likes.',
+    [b.id + '.likes']: COUNT_HINT,
+    [c.id + '.likes']: COUNT_HINT,
   });
+});
+
+test('video like/dislike counts accept numbers and short forms, and round-trip', () => {
+  const draft = readyDraft();
+  const video = draft.blocks[1];
+  if (video.type !== 'video') throw new Error('fixture');
+  video.like_count = '12,500';
+  video.dislike_count = '1.2k';
+  withComments(draft, ['sam', 'So good', '3M']);
+  const { rows, restored } = roundTrip(draft);
+  expect(rows.blocks[1]).toMatchObject({ like_count: '12500', dislike_count: '1.2K' });
+  expect(rows.blocks[1].comments).toEqual([{ author: 'sam', text: 'So good', likes: '3M' }]);
+  const back = restored.blocks[1];
+  expect(back.type === 'video' && [back.like_count, back.dislike_count]).toEqual(['12500', '1.2K']);
+
+  video.like_count = 'lots';
+  expect(validateStudy(draft)).toEqual({ [video.id + '.like_count']: COUNT_HINT });
+});
+
+test('locked blocks are saved only when every block is randomized, and two must stay unlocked', () => {
+  const draft = readyDraft();
+  draft.blocks[0].locked = true;
+  draft.settings.randomization = 'off';
+  expect(roundTrip(draft).rows.blocks[0].locked).toBe(false);
+
+  draft.settings.randomization = 'all';
+  const { rows, restored } = roundTrip(draft);
+  expect(rows.blocks.map((b) => b.locked)).toEqual([true, false, false]);
+  expect(restored.blocks[0].locked).toBe(true);
+
+  draft.blocks[1].locked = true;
+  expect(validateStudy(draft).randomization).toMatch(/at least two blocks unlocked/);
 });
 
 test('comments and the comments setting round-trip, and copies get new comment ids', () => {
@@ -190,7 +223,7 @@ test('maps blocks onto public.blocks with 1-based positions and type-specific co
 test('randomization follows the tablet rule: randomized shuffles all, groups only when not randomized', () => {
   const draft = readyDraft();
   draft.blocks[1].random_group = ' A ';
-  draft.blocks[2].random_group = 'A';
+  draft.blocks[2].random_group = 'B';
 
   let rows = toStudyRows(draft, STUDY_ID, pathsFor(draft));
   expect(rows.study.randomized).toBe(false);
@@ -204,15 +237,16 @@ test('randomization follows the tablet rule: randomized shuffles all, groups onl
   draft.settings.randomization = 'groups';
   rows = toStudyRows(draft, STUDY_ID, pathsFor(draft));
   expect(rows.study.randomized).toBe(false);
-  expect(rows.blocks.map((b) => b.random_group)).toEqual([null, 'A', 'A']);
+  expect(rows.blocks.map((b) => b.random_group)).toEqual([null, 'A', 'B']);
 });
 
-test('group randomization needs at least two blocks in one group', () => {
+test('group randomization needs at least two groups', () => {
   const draft = readyDraft();
   draft.settings.randomization = 'groups';
   draft.blocks[0].random_group = 'A';
-  expect(validateStudy(draft).randomization).toBeDefined();
   draft.blocks[2].random_group = 'A';
+  expect(validateStudy(draft).randomization).toBeDefined();
+  draft.blocks[2].random_group = 'B';
   expect(validateStudy(draft).randomization).toBeUndefined();
 });
 
@@ -238,7 +272,7 @@ test('fromStudyRows restores what toStudyRows saved', () => {
   const draft = readyDraft();
   draft.settings.randomization = 'groups';
   draft.blocks[1].random_group = 'A';
-  draft.blocks[2].random_group = 'A';
+  draft.blocks[2].random_group = 'B';
   draft.settings.left_button_icon = media('no.png', 'image/png');
   draft.settings.allow_swipe_back = true;
   const video = draft.blocks[1];

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import Icon from './Icon';
+import InvitesPanel from './InvitesPanel';
 import ResearcherShell from './ResearcherShell';
 import { formatDateTime } from './format';
 import { downloadSummary, isActive } from './study-model';
@@ -31,6 +32,8 @@ export default function StudyList() {
   const [supabase] = useState(getSupabase);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // Each click on "Invite researcher" asks the invites section below to create a code and show it.
+  const [inviteRequests, setInviteRequests] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -129,6 +132,15 @@ export default function StudyList() {
           >
             Refresh
           </button>
+          {supabase && (
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => setInviteRequests((count) => count + 1)}
+            >
+              Invite researcher
+            </button>
+          )}
           <Link href="/researcher/studies/new" className={styles.primaryButton}>
             <Icon name="plus" size={16} />
             Create new
@@ -298,6 +310,7 @@ export default function StudyList() {
           </div>
         </>
       )}
+      {supabase && <InvitesPanel supabase={supabase} createRequests={inviteRequests} />}
     </ResearcherShell>
   );
 }

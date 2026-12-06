@@ -148,6 +148,8 @@ export function StudySession({
             onCommentLike={(comment, liked, at) => likeCommentOn(block.id, comment, liked, at)}
             onCommentPost={(text, at) => postCommentOn(block.id, text, at)}
             response={active ? (state.current?.likeDislike ?? null) : null}
+            likeCount={block.likeCount}
+            dislikeCount={block.dislikeCount}
             onButton={pressButton}
             onVideoStart={(at) => videoPlaying(block.id, at)}
             onPause={(at) => pauseVideo(block.id, at)}

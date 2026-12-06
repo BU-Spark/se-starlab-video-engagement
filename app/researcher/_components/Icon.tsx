@@ -21,6 +21,8 @@ export type IconName =
   | 'info'
   | 'close'
   | 'thumbUp'
+  | 'lock'
+  | 'unlock'
   | 'thumbDown';
 
 export default function Icon({ name, size = 20, style }: { name: IconName; size?: number; style?: CSSProperties }) {
@@ -31,6 +33,8 @@ export default function Icon({ name, size = 20, style }: { name: IconName; size?
     arrowLeft: <path d="m12 6-6 6 6 6M6 12h12" />,
     arrowRight: <path d="m12 6 6 6-6 6M6 12h12" />,
     copy: <path d="M9 9h10v11H9zM5 15V4h10" />,
+    lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
+    unlock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2" />,
     edit: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" />,
     grip: (
       <>

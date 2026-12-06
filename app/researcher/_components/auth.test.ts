@@ -1,4 +1,14 @@
-import { HOME_PATH, authErrorMessage, passwordProblem, readAuthLink, safeNextPath } from './auth';
+import {
+  HOME_PATH,
+  PUBLIC_PATHS,
+  SIGNUP_PATH,
+  authErrorMessage,
+  formatInviteCode,
+  normalizeInviteCode,
+  passwordProblem,
+  readAuthLink,
+  safeNextPath,
+} from './auth';
 
 const PAGE = 'http://localhost:3000/researcher/reset-password';
 
@@ -73,5 +83,18 @@ describe('authErrorMessage', () => {
     expect(authErrorMessage({ message: 'x', code: 'over_email_send_rate_limit' })).toMatch(/Too many/);
     expect(authErrorMessage({ message: 'x', code: 'same_password' })).toMatch(/different/);
     expect(authErrorMessage({ message: 'Invalid login credentials' })).toBe('Invalid login credentials');
+  });
+});
+
+describe('invite codes', () => {
+  it('reads codes however they are typed, and shows them with a dash', () => {
+    expect(normalizeInviteCode(' k7q2-m9xd ')).toBe('K7Q2M9XD');
+    expect(formatInviteCode('k7q2m9xd')).toBe('K7Q2-M9XD');
+    expect(formatInviteCode('K7Q')).toBe('K7Q');
+  });
+
+  it('keeps the sign-up page open to signed-out visitors and never redirects there after sign-in', () => {
+    expect(PUBLIC_PATHS).toContain(SIGNUP_PATH);
+    expect(safeNextPath(SIGNUP_PATH + '?code=K7Q2-M9XD')).toBe(HOME_PATH);
   });
 });

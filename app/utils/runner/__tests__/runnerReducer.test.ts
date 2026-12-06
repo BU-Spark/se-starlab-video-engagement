@@ -26,15 +26,19 @@ describe('runnerReducer', () => {
     ]);
   });
 
-  it('records only the first video button press', () => {
+  it('lets the participant switch Like/Dislike or take it back, keeping the first-tap time', () => {
     const state = run([
       { type: 'start', now: 0, iso },
       { type: 'next', now: 1000, iso },
       { type: 'button', choice: 'Dislike', now: 5200 },
       { type: 'button', choice: 'Like', now: 6000 },
       { type: 'next', now: 7000, iso },
+      { type: 'button', choice: 'Like', now: 7500 },
+      { type: 'button', choice: 'Like', now: 7800 },
+      { type: 'next', now: 8000, iso },
     ]);
-    expect(state.rows[1]).toMatchObject({ likeDislike: 'Dislike', likeDislikeTimeMs: 4200 });
+    expect(state.rows[1]).toMatchObject({ likeDislike: 'Like', likeDislikeTimeMs: 4200 });
+    expect(state.rows[2]).toMatchObject({ likeDislike: null, likeDislikeTimeMs: 500 });
     expect(state.rows[1]).toMatchObject({ surveyAnswer: null, surveyTimeMs: null });
   });
 
