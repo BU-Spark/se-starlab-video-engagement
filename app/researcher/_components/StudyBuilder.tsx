@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { orderBlocks } from '@/app/utils/runner';
+import { orderBlocks } from '@/app/utils/runner/orderBlocks';
 import BlockLibrary, {
   blockInfo,
   PositionSelect,
@@ -1162,7 +1162,8 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                         label: draft.settings[buttonKeys[side].text],
                         icon: draft.settings[buttonKeys[side].icon],
                       };
-                      const title = side === 'left' ? 'Left' : 'Right';
+                      // The tablet stacks Like (right_button_*) above Dislike (left_button_*), so name them by role.
+                      const title = side === 'left' ? 'Dislike' : 'Like';
                       const iconError =
                         errors[side + '.icon'] ||
                         (value.icon?.status === 'error'
@@ -1173,7 +1174,7 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                           <span className={styles.fieldLabel}>{title} button</span>
                           <div className={styles.iconAndLabel}>
                             <div className={styles.iconUpload}>
-                              <label className={styles.iconPicker} title={'Choose custom ' + side + ' button icon'}>
+                              <label className={styles.iconPicker} title={'Choose a custom ' + title + ' icon'}>
                                 {value.icon?.url && value.icon.status !== 'error' ? (
                                   // A blob URL is a user-selected local preview, not an optimizable remote image.
                                   // eslint-disable-next-line @next/next/no-img-element
@@ -1226,7 +1227,7 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                                 setIcon(side, null);
                               }}
                             >
-                              Reset {side} icon
+                              Reset {title} icon
                             </button>
                           )}
                           <FieldError id={side + '-icon-error'} message={iconError} />
@@ -1358,6 +1359,9 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                 <span className={styles.emptyIcon}>
                   <Icon name="flask" size={30} />
                 </span>
+                <p className={styles.emptyText}>
+                  No blocks yet. Choose a block type to add the first one, or import blocks from the library.
+                </p>
                 {blockPicker()}
               </div>
             )}

@@ -154,8 +154,13 @@ export type GazeSample = [tMs: number, videoMs: number, x: number, y: number];
 
 /** The participant tapped the heart on a researcher-written comment. */
 export interface CommentLikeEvent {
-  /** Position of the comment in the video block's comments (0 = first) */
+  /**
+   * Position of the comment (0 = first): in the video block's comments, or with `own`, in the comments the
+   * participant posted on this video during the session
+   */
   comment: number;
+  /** The participant liked one of their own comments */
+  own?: boolean;
   /** true = liked, false = took the like back */
   liked: boolean;
   /** Milliseconds from block start to the tap */

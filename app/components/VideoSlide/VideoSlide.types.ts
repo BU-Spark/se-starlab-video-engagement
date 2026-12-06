@@ -23,8 +23,10 @@ export interface VideoSlideProps {
   likedComments?: number[];
   /** Comments the participant posted on this video this session, oldest first */
   writtenComments?: string[];
-  /** The participant tapped a comment's heart; `timeStamp` is on the performance.now() clock */
-  onCommentLike?: (comment: number, liked: boolean, timeStamp: number) => void;
+  /** Positions (in `writtenComments`) of the participant's own comments they have liked */
+  likedWrittenComments?: number[];
+  /** The participant tapped a comment's heart (`own` = one of their own); `timeStamp` is on the performance.now() clock */
+  onCommentLike?: (comment: number, liked: boolean, timeStamp: number, own: boolean) => void;
   /** The participant posted a comment; `timeStamp` is on the performance.now() clock */
   onCommentPost?: (text: string, timeStamp: number) => void;
   /** Like or Dislike while one is chosen during this viewing; the participant can switch or take it back */

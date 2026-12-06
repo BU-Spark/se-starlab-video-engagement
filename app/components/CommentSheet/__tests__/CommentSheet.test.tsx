@@ -41,13 +41,26 @@ describe('CommentSheet', () => {
     const heart = screen.getByRole('button', { name: 'Like comment by sam' });
     expect(heart).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(heart);
-    expect(onLike).toHaveBeenLastCalledWith(0, true, expect.any(Number));
+    expect(onLike).toHaveBeenLastCalledWith(0, true, expect.any(Number), false);
 
     rerender(<CommentSheet comments={comments} onClose={jest.fn()} onLike={onLike} likedComments={[0]} />);
     expect(heart).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('13 likes')).toBeInTheDocument();
     fireEvent.click(heart);
-    expect(onLike).toHaveBeenLastCalledWith(0, false, expect.any(Number));
+    expect(onLike).toHaveBeenLastCalledWith(0, false, expect.any(Number), false);
+  });
+
+  it('lets the participant like their own comments', () => {
+    const onLike = jest.fn();
+    const props = { comments: [], onClose: jest.fn(), onLike, writtenComments: ['first', 'second'] };
+    const { rerender } = render(<CommentSheet {...props} />);
+    // Newest first: the top heart is on "second", position 1.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Like your comment' })[0]);
+    expect(onLike).toHaveBeenLastCalledWith(1, true, expect.any(Number), true);
+
+    rerender(<CommentSheet {...props} likedWrittenComments={[1]} />);
+    expect(screen.getAllByRole('button', { name: 'Like your comment' })[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('1 like')).toBeInTheDocument();
   });
 
   it("posts a comment and lists the participant's own comments first, as You", () => {

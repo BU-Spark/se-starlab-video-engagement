@@ -2,7 +2,7 @@
 
 import { clsx } from 'clsx';
 import { useMemo, useState } from 'react';
-import { orderBlocks } from '@/app/utils/runner';
+import { orderBlocks } from '@/app/utils/runner/orderBlocks';
 import { blockInfo } from './BlockLibrary';
 import Icon from './Icon';
 import type { DraftBlock } from './study-model';

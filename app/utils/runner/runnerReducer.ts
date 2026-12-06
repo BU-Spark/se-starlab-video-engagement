@@ -51,7 +51,8 @@ export type RunnerAction =
   | { type: 'start'; now: number; iso: string }
   | { type: 'next'; now: number; iso: string }
   | { type: 'previous'; now: number; iso: string }
-  | { type: 'button'; choice: LikeDislike; now: number }
+  /** The video's Like / Dislike is now `choice`; null = the participant took it back. */
+  | { type: 'button'; choice: LikeDislike | null; now: number }
   | { type: 'bubble'; option: string; now: number }
   // Video events carry the block id: a late media event must not land on the block shown after it.
   | { type: 'videoPlaying'; blockId: string; iso: string }
@@ -59,7 +60,7 @@ export type RunnerAction =
   | { type: 'resume'; blockId: string; now: number }
   | { type: 'commentsOpen'; blockId: string; now: number }
   | { type: 'commentsClose'; blockId: string; now: number }
-  | { type: 'commentLike'; blockId: string; comment: number; liked: boolean; now: number }
+  | { type: 'commentLike'; blockId: string; comment: number; liked: boolean; own?: boolean; now: number }
   | { type: 'commentWrite'; blockId: string; text: string; now: number };
 
 export function createRunnerState(blocks: Block[]): RunnerState {
@@ -160,16 +161,18 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
     }
 
     case 'button': {
-      // Video response buttons: the participant may switch between Like and Dislike, and tapping the chosen
-      // one again takes it back. The data keeps the final choice and the time of the first tap.
+      // Video response buttons: the session decides the new choice (switching sides, or null when taken
+      // back). The data keeps the final choice with the time of the first tap in this viewing; a choice taken
+      // back has no time (the database requires both or neither).
       if (!state.current) return state;
       const { current } = state;
       return {
         ...state,
         current: {
           ...current,
-          likeDislike: current.likeDislike === action.choice ? null : action.choice,
-          likeDislikeTimeMs: current.likeDislikeTimeMs ?? Math.round(action.now - current.startedAt),
+          likeDislike: action.choice,
+          likeDislikeTimeMs:
+            action.choice === null ? null : (current.likeDislikeTimeMs ?? Math.round(action.now - current.startedAt)),
         },
       };
     }
@@ -242,7 +245,12 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
     case 'commentLike': {
       const { current } = state;
       if (!current || current.blockId !== action.blockId) return state;
-      const like = { comment: action.comment, liked: action.liked, timeMs: Math.round(action.now - current.startedAt) };
+      const like: CommentLikeEvent = {
+        comment: action.comment,
+        ...(action.own ? { own: true } : {}),
+        liked: action.liked,
+        timeMs: Math.round(action.now - current.startedAt),
+      };
       return { ...state, current: { ...current, commentLikes: [...current.commentLikes, like] } };
     }
 

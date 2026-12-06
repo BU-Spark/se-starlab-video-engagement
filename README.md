@@ -54,7 +54,9 @@ On the studies list, select **Create new**.
    - **Video:** a video file from your computer, with an optional caption. With **Comments** on, add the comments
      participants see under **Add comment**: a name, the comment, and an optional like count (leave it blank to hide
      it). The data shows when each participant first opened a video's comments, how long they kept them open,
-     which comments they liked (numbered from 1 in the order you added them) and what they wrote, with times.
+     which comments they liked (numbered from 1 in the order you added them; "own" for likes on their own
+     comments) and what they wrote, with times. A video's like / dislike stays shown when a participant comes back
+     to it; the data records it on the viewing in which it was pressed.
    - **Survey:** a question with two or more answer options.
 
    Every block needs a **label**. It identifies that block in the downloaded data. Blocks appear as small cards, three
@@ -147,6 +149,11 @@ For the best results:
 
 **Try it on a new tablet first:** Device check → **Eye tracking test**. Calibrate, and a circle follows where the
 tablet thinks you look, with the measured accuracy and the tracking speed (aim for 10 or more frames per second).
+
+**On an iPad (demos, not the lab tablets):** the app doesn't go fullscreen on iPads and iPhones, because Safari
+leaves fullscreen as soon as someone types a comment or swipes down. To keep a participant in the app, open it,
+then turn on **Guided Access** (Settings → Accessibility → Guided Access, then triple-click the side or top button).
+Adding the app to the Home Screen also hides Safari's address bar.
 
 ## 6. Before each session
 

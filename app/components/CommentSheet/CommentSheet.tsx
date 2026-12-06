@@ -50,6 +50,7 @@ export const CommentSheet = ({
   onClose,
   likedComments = [],
   writtenComments = [],
+  likedWrittenComments = [],
   onLike,
   onPost,
 }: CommentSheetProps) => {
@@ -124,13 +125,14 @@ export const CommentSheet = ({
     setOffset(0);
   };
 
-  const toggleLike = (index: number, timeStamp: number) => {
+  const toggleLike = (index: number, timeStamp: number, own: boolean) => {
     // A drag that ends on a heart is not a tap on it.
     if (dragged.current) {
       dragged.current = false;
       return;
     }
-    onLike?.(index, !likedComments.includes(index), timeStamp);
+    const liked = (own ? likedWrittenComments : likedComments).includes(index);
+    onLike?.(index, !liked, timeStamp, own);
   };
 
   const post = (e: FormEvent<HTMLFormElement>) => {
@@ -195,17 +197,35 @@ export const CommentSheet = ({
           <p className={styles.empty}>No comments yet</p>
         ) : (
           <ul ref={listRef} className={scrollable ? styles.scrollList : styles.list}>
-            {[...writtenComments].reverse().map((text, i) => (
-              <li key={'you-' + (writtenComments.length - i)} className={styles.comment}>
-                <span className={`${styles.avatar} ${styles.you}`} aria-hidden="true">
-                  Y
-                </span>
-                <div className={styles.body}>
-                  <p className={styles.author}>You</p>
-                  <p className={styles.text}>{text}</p>
-                </div>
-              </li>
-            ))}
+            {writtenComments
+              .map((text, index) => ({ text, index }))
+              .reverse()
+              .map(({ text, index }) => {
+                const liked = likedWrittenComments.includes(index);
+                return (
+                  <li key={'you-' + index} className={styles.comment}>
+                    <span className={`${styles.avatar} ${styles.you}`} aria-hidden="true">
+                      Y
+                    </span>
+                    <div className={styles.body}>
+                      <p className={styles.author}>You</p>
+                      <p className={styles.text}>{text}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className={`${styles.like} ${liked ? styles.liked : ''}`}
+                      aria-label="Like your comment"
+                      aria-pressed={liked}
+                      onClick={(e) => toggleLike(index, e.timeStamp, true)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d={liked ? HEART : HEART_OUTLINE} fill="currentColor" />
+                      </svg>
+                      {liked && <span aria-label="1 like">1</span>}
+                    </button>
+                  </li>
+                );
+              })}
             {comments.map((comment, i) => {
               const liked = likedComments.includes(i);
               const likes = comment.likes === undefined ? undefined : countLabel(comment.likes, liked);
@@ -227,7 +247,7 @@ export const CommentSheet = ({
                     className={`${styles.like} ${liked ? styles.liked : ''}`}
                     aria-label={'Like comment by ' + comment.author}
                     aria-pressed={liked}
-                    onClick={(e) => toggleLike(i, e.timeStamp)}
+                    onClick={(e) => toggleLike(i, e.timeStamp, false)}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d={liked ? HEART : HEART_OUTLINE} fill="currentColor" />

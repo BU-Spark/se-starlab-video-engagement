@@ -14,13 +14,31 @@ import { useCallback, useEffect, useState } from 'react';
  * - `lostFullscreen` turns true if the participant somehow leaves fullscreen, so the UI can show
  *   a "tap to continue" overlay (re-entering fullscreen needs another tap).
  */
+/**
+ * Whether to use the browser's Fullscreen API. Not on iPads and iPhones: Safari leaves fullscreen as soon as
+ * the participant types (the comment box) and on its own swipe-down gesture (the same direction as swiping
+ * back), so the session would keep stopping at "Tap to continue". Not when installed to the home screen
+ * either: the app is already fullscreen there. On iPads, use Guided Access to keep participants in the app.
+ */
+export function shouldUseFullscreen(): boolean {
+  if (typeof window === 'undefined' || !document.fullscreenEnabled) return false;
+  const installed =
+    window.matchMedia?.('(display-mode: fullscreen)').matches ||
+    window.matchMedia?.('(display-mode: standalone)').matches;
+  // iPadOS reports itself as a Mac; a touch screen tells them apart.
+  const appleTouch =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  return !installed && !appleTouch;
+}
+
 function useKiosk(active: boolean) {
   const [lostFullscreen, setLostFullscreen] = useState(false);
 
   const enter = useCallback(async () => {
     const root = document.documentElement;
     try {
-      if (document.fullscreenEnabled && !document.fullscreenElement) {
+      if (shouldUseFullscreen() && !document.fullscreenElement) {
         await root.requestFullscreen({ navigationUI: 'hide' });
       }
       // Orientation lock only works while fullscreen, and is not in every TS lib version.
@@ -58,7 +76,7 @@ function useKiosk(active: boolean) {
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     const onContextMenu = (e: Event) => e.preventDefault();
     const onFullscreenChange = () => {
-      if (document.fullscreenEnabled && !document.fullscreenElement) setLostFullscreen(true);
+      if (shouldUseFullscreen() && !document.fullscreenElement) setLostFullscreen(true);
     };
 
     const rootStyle = document.documentElement.style;
