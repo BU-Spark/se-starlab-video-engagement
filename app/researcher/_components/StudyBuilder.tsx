@@ -373,15 +373,15 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
     setSaveState({ status: 'saving', progress: { stage: 'checking' } });
     const onProgress = (progress: SaveProgress) => setSaveState({ status: 'saving', progress });
     try {
+      // Back to the study list once it is saved; the list says which study was saved.
       if (edit) {
         await updateStudyInSupabase(supabase, edit.loaded, draft, onProgress);
-        setDirty(false);
-        edit.onSaved();
-        return;
+      } else {
+        const { id } = await createStudyInSupabase(supabase, draft, onProgress);
+        setSaveState({ status: 'saved', id });
       }
-      const { id } = await createStudyInSupabase(supabase, draft, onProgress);
-      setSaveState({ status: 'saved', id });
       setDirty(false);
+      router.push('/researcher/studies?saved=' + encodeURIComponent(draft.name.trim()));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The study could not be saved.';
       if (error instanceof SaveStudyError && error.field) setServerErrors({ [error.field]: message });
@@ -1319,7 +1319,7 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                     Assign groups
                   </button>
                 )}
-                {draft.settings.randomization !== 'off' && draft.blocks.length > 1 && (
+                {draft.settings.randomization === 'all' && draft.blocks.length > 1 && (
                   <button className={styles.secondaryButton} type="button" onClick={shufflePreview}>
                     <Icon name="arrowRight" size={16} />
                     {preview ? 'Shuffle again' : 'Shuffle preview'}

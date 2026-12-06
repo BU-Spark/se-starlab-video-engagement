@@ -32,6 +32,14 @@ export default function StudyList() {
   const [supabase] = useState(getSupabase);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // "?saved=Study name" after saving in the builder: say so once, then tidy the address.
+  const [savedName, setSavedName] = useState<string | null>(null);
+  useEffect(() => {
+    const name = new URLSearchParams(window.location.search).get('saved');
+    if (name === null) return;
+    setSavedName(name);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []);
   // Each click on "Invite researcher" asks the invites section below to create a code and show it.
   const [inviteRequests, setInviteRequests] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -148,6 +156,15 @@ export default function StudyList() {
         </div>
       </div>
 
+      {savedName !== null && (
+        <div className={styles.saveSuccess} role="status">
+          <Icon name="save" size={17} />
+          <p>{savedName ? '“' + savedName + '” is saved.' : 'The study is saved.'}</p>
+          <button type="button" className={styles.secondaryButton} onClick={() => setSavedName(null)}>
+            OK
+          </button>
+        </div>
+      )}
       {!supabase ? (
         <div className={page.emptyPanel}>
           <h2>Supabase is not configured</h2>
