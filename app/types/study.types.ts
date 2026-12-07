@@ -47,6 +47,8 @@ interface BaseBlock {
    * units (their inside order is kept) while every block without a group keeps its position.
    */
   randomGroup?: string;
+  /** With a randomGroup: the blocks inside that group are also shuffled (true on any block turns it on for the group). */
+  shuffleInGroup?: boolean;
   /** With `randomized`, a locked block keeps its position and only the unlocked blocks are shuffled. */
   locked?: boolean;
 }

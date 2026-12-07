@@ -37,6 +37,7 @@ function toBlock(row: BlockRow, urls: MediaUrls): Block {
     id: row.id,
     label: row.label,
     ...(row.random_group ? { randomGroup: row.random_group } : {}),
+    ...(row.random_group && row.shuffle_in_group ? { shuffleInGroup: true } : {}),
     ...(row.locked ? { locked: true } : {}),
   };
   const likeCount = parseCount(row.like_count ?? '');

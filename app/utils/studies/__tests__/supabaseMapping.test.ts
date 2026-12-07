@@ -35,6 +35,7 @@ const block = (over: Partial<BlockRow>): BlockRow => ({
   label: 'instruction1',
   random_group: null,
   locked: false,
+  shuffle_in_group: false,
   like_count: null,
   dislike_count: null,
   body: null,

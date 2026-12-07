@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { orderBlocks } from '@/app/utils/runner/orderBlocks';
 import { blockInfo } from './BlockLibrary';
 import Icon from './Icon';
-import type { DraftBlock } from './study-model';
+import { groupsCanShuffle, type DraftBlock } from './study-model';
 import { groupTint, useCardFlip } from './useCardFlip';
 import styles from './StudyBuilder.module.css';
 import own from './GroupAssigner.module.css';
@@ -29,16 +29,19 @@ function blockText(block: DraftBlock): string {
 }
 
 /**
- * Popup for "By group" randomization: pick a group, click blocks to put them in it, and shuffle to see the
- * groups move the way they do on the tablet. Apply hands back each block's group ('' = fixed in place).
+ * Popup for "By group" randomization: pick a group, click blocks to put them in it, choose whether the group's
+ * blocks are also shuffled inside it, and shuffle to see the order the way the tablet makes it. Apply hands
+ * back each block's group ('' = fixed in place) and the groups that shuffle inside.
  */
 export default function GroupAssigner({
   blocks,
+  shuffledGroups: initialShuffled,
   onApply,
   onCancel,
 }: {
   blocks: DraftBlock[];
-  onApply: (groups: Record<string, string>) => void;
+  shuffledGroups: string[];
+  onApply: (groups: Record<string, string>, shuffledGroups: string[]) => void;
   onCancel: () => void;
 }) {
   const [groups, setGroups] = useState<Record<string, string>>(() =>
@@ -49,6 +52,8 @@ export default function GroupAssigner({
     return existing.length ? existing.sort() : ['A'];
   });
   const [active, setActive] = useState<string>(names[0]);
+  /** Groups whose blocks are also shuffled inside the group. */
+  const [shuffled, setShuffled] = useState<string[]>(initialShuffled);
   /** A shuffled example order (block ids); null shows your order. */
   const [order, setOrder] = useState<string[] | null>(null);
   /** Groups were changed while a shuffle is shown: the cards stay put until the next shuffle. */
@@ -60,13 +65,19 @@ export default function GroupAssigner({
     for (const group of Object.values(groups)) if (group) counts.set(group, (counts.get(group) ?? 0) + 1);
     return counts;
   }, [groups]);
-  // Groups trade places with each other, so shuffling needs at least two groups with blocks in them.
-  const canShuffle = sizes.size >= 2;
+  // Two groups to trade places, or one group of two or more blocks shuffled inside.
+  const canShuffle = groupsCanShuffle(Object.values(groups), shuffled);
+  const activeShuffled = shuffled.includes(active);
   const shown = order ? order.flatMap((id) => blocks.filter((block) => block.id === id)) : blocks;
 
   function assign(blockId: string) {
     if (order) setStale(true);
     setGroups((current) => ({ ...current, [blockId]: current[blockId] === active ? '' : active }));
+  }
+
+  function toggleShuffleInside() {
+    if (order) setStale(true);
+    setShuffled((current) => (current.includes(active) ? current.filter((g) => g !== active) : [...current, active]));
   }
 
   function addGroup() {
@@ -77,7 +88,11 @@ export default function GroupAssigner({
 
   function shuffle() {
     const next = orderBlocks(
-      blocks.map((block) => ({ id: block.id, randomGroup: groups[block.id] || undefined })),
+      blocks.map((block) => ({
+        id: block.id,
+        randomGroup: groups[block.id] || undefined,
+        shuffleInGroup: shuffled.includes(groups[block.id]),
+      })),
       false
     ).map((block) => block.id);
     flip.remember();
@@ -120,8 +135,13 @@ export default function GroupAssigner({
         <div className={own.body}>
           <p className={own.help}>
             Pick a group, then click blocks to put them in it (click again to take one out). For every participant the
-            groups trade places as whole units, keeping the order of the blocks inside each group; blocks with no group
-            stay where they are.
+            groups trade places as whole units; blocks with no group stay where they are.
+          </p>
+          <p className={own.help}>
+            <strong>Shuffle inside</strong> also mixes up the order of the blocks within a group. Leave it off to keep
+            blocks that belong together in order, such as a video followed by its survey question. Turn it on for a set
+            of blocks that can come in any order, such as several videos between a fixed intro and a fixed final survey;
+            one group is enough for that.
           </p>
 
           <div className={own.palette} role="radiogroup" aria-label="Group to assign">
@@ -138,12 +158,34 @@ export default function GroupAssigner({
                   onClick={() => setActive(name)}
                 >
                   Group {name}
+                  {shuffled.includes(name) && <span className={own.chipNote}>shuffled inside</span>}
                   <span className={own.chipCount}>{sizes.get(name) ?? 0}</span>
                 </button>
               );
             })}
             <button type="button" className={own.addChip} onClick={addGroup}>
               <Icon name="plus" size={14} /> New group
+            </button>
+          </div>
+
+          <div className={own.shuffleRow}>
+            <span>
+              <strong>Shuffle inside Group {active}</strong>
+              <span className={own.shuffleHint}>
+                {activeShuffled
+                  ? 'Group ' + active + "'s blocks come in a new random order for each participant."
+                  : 'Group ' + active + "'s blocks keep the order you set."}
+              </span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-label={'Shuffle inside Group ' + active}
+              aria-checked={activeShuffled}
+              className={styles.switch}
+              onClick={toggleShuffleInside}
+            >
+              <span />
             </button>
           </div>
 
@@ -194,14 +236,18 @@ export default function GroupAssigner({
           </ol>
 
           {!canShuffle && (
-            <p className={own.warning}>Put blocks into at least two groups: the groups trade places with each other.</p>
+            <p className={own.warning}>
+              Put blocks into at least two groups so they can trade places, or turn on Shuffle inside for a group of two
+              or more blocks.
+            </p>
           )}
           {order && (
             <p className={own.note} role="status">
               {stale
-                ? 'You changed the groups since this shuffle; select Shuffle again to see them trade places.'
+                ? 'You changed the groups since this shuffle; select Shuffle again to see the new order.'
                 : "One example of a participant's order. Every participant gets a new shuffle."}{' '}
-              You can keep assigning groups here. Apply keeps your order and saves only the groups.
+              You can keep assigning groups here. Apply keeps your order and saves only the groups and their Shuffle
+              inside settings.
             </p>
           )}
         </div>
@@ -221,7 +267,18 @@ export default function GroupAssigner({
           <button type="button" className={styles.secondaryButton} onClick={onCancel}>
             Cancel
           </button>
-          <button type="button" className={styles.primaryButton} onClick={() => onApply(groups)}>
+          <button
+            type="button"
+            className={styles.primaryButton}
+            onClick={() => {
+              // Keep only groups that still have blocks.
+              const used = new Set(Object.values(groups).filter(Boolean));
+              onApply(
+                groups,
+                shuffled.filter((group) => used.has(group))
+              );
+            }}
+          >
             Apply
           </button>
         </div>

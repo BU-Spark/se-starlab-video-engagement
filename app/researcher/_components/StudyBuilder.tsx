@@ -318,6 +318,7 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
         id: block.id,
         locked: mode === 'all' && block.locked,
         randomGroup: mode === 'groups' ? block.random_group.trim() || undefined : undefined,
+        shuffleInGroup: mode === 'groups' && draft.settings.shuffled_groups.includes(block.random_group.trim()),
       })),
       mode === 'all'
     ).map((block) => block.id);
@@ -543,6 +544,7 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
         {draft.settings.randomization === 'groups' && block.random_group.trim() && (
           <span className={styles.groupChip} style={{ color: groupTint(block.random_group.trim(), groupNames).text }}>
             Group {block.random_group.trim()}
+            {draft.settings.shuffled_groups.includes(block.random_group.trim()) && ' · shuffled'}
           </span>
         )}
         {draft.settings.randomization === 'all' && block.locked && (
@@ -1139,6 +1141,17 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                       </button>
                     ))}
                   </div>
+                  {draft.settings.randomization === 'all' && (
+                    <p className={styles.commentsHint}>
+                      Every participant gets a new random order. Lock a block (its padlock icon) to keep it in place.
+                    </p>
+                  )}
+                  {draft.settings.randomization === 'groups' && (
+                    <p className={styles.commentsHint}>
+                      Select <strong>Assign groups</strong> below the blocks. Groups trade places for each participant;
+                      turn on <strong>Shuffle inside</strong> for a group to also mix up the order of its own blocks.
+                    </p>
+                  )}
                   <FieldError id="randomization-error" message={errors.randomization} />
                 </div>
               </div>
@@ -1339,7 +1352,7 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
                   One example of the order a participant sees. Every participant gets a new shuffle;
                   {draft.settings.randomization === 'all'
                     ? ' locked blocks stay in place.'
-                    : ' the groups trade places, keeping the order inside each group.'}{' '}
+                    : ' the groups trade places; groups set to "Shuffle inside" also mix up their own blocks.'}{' '}
                   Editing is paused until you go back to your order.
                 </p>
               </div>
@@ -1551,10 +1564,12 @@ export default function StudyBuilder({ edit }: { edit?: EditContext }) {
           {assigningGroups && (
             <GroupAssigner
               blocks={draft.blocks}
+              shuffledGroups={draft.settings.shuffled_groups}
               onCancel={() => setAssigningGroups(false)}
-              onApply={(groups) => {
+              onApply={(groups, shuffledGroups) => {
                 update((current) => ({
                   ...current,
+                  settings: { ...current.settings, shuffled_groups: shuffledGroups },
                   blocks: current.blocks.map((block) =>
                     (groups[block.id] ?? block.random_group) === block.random_group
                       ? block

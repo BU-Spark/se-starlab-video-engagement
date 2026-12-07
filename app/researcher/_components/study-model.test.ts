@@ -250,6 +250,34 @@ test('group randomization needs at least two groups', () => {
   expect(validateStudy(draft).randomization).toBeUndefined();
 });
 
+test('one group is enough when its blocks shuffle inside it', () => {
+  const draft = readyDraft();
+  draft.settings.randomization = 'groups';
+  draft.blocks[1].random_group = 'A';
+  draft.blocks[2].random_group = 'A';
+  expect(validateStudy(draft).randomization).toBeDefined();
+  draft.settings.shuffled_groups = ['A'];
+  expect(validateStudy(draft).randomization).toBeUndefined();
+  // A one-block group has nothing to shuffle.
+  draft.blocks[2].random_group = '';
+  expect(validateStudy(draft).randomization).toBeDefined();
+});
+
+test('shuffle inside is saved on every block of the group and restored', () => {
+  const draft = readyDraft();
+  draft.settings.randomization = 'groups';
+  draft.blocks[0].random_group = 'B';
+  draft.blocks[1].random_group = ' A ';
+  draft.blocks[2].random_group = 'A';
+  draft.settings.shuffled_groups = ['A'];
+  const { rows, restored } = roundTrip(draft, { [plannedUploads(draft, STUDY_ID)[0].path]: 'https://signed/x' });
+  expect(rows.blocks.map((b) => b.shuffle_in_group)).toEqual([false, true, true]);
+  expect(restored.settings.shuffled_groups).toEqual(['A']);
+  // Other randomization modes never store it.
+  restored.settings.randomization = 'all';
+  expect(toStudyRows(restored, STUDY_ID, {}).blocks.every((b) => !b.shuffle_in_group)).toBe(true);
+});
+
 test('labels are required and files must be uploaded before rows are built', () => {
   const draft = readyDraft();
   draft.blocks[0].label = ' ';

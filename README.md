@@ -41,10 +41,15 @@ On the studies list, select **Create new**.
      - **Shuffle all:** each block card gets a lock icon. A locked block stays at its position for every
        participant (for example the first instructions screen); the rest are shuffled around it.
      - **By group:** select **Assign groups**, pick a group (A, B, …) and click the blocks that belong to it. The
-       groups trade places for each participant, but the blocks inside a group keep their order. Blocks in no
-       group stay where they are.
-     - **Shuffle preview** shows one example of the order a participant could see. Every participant gets a new
-       shuffle. Select **Back to my order** to keep editing.
+       groups trade places for each participant; blocks in no group stay where they are. Each group also has a
+       **Shuffle inside** switch:
+       - **Off:** the group's blocks keep your order. Use this for blocks that belong together, like a video
+         followed by its survey question.
+       - **On:** the group's blocks also come in a random order. Use this for a set that can come in any order,
+         like several videos between a fixed intro and a fixed final survey; one group is enough for that.
+     - **Shuffle preview** (Shuffle all) or **Shuffle** in the Assign groups popup (By group) shows one example of
+       the order a participant could see. Every participant gets a new shuffle. Select **Back to my order** to keep
+       editing.
    - **Progress bar, swipe back, pause:** whether participants see a video progress bar, can swipe back to
      an earlier video, and can tap to pause.
    - **Response buttons:** the like / dislike buttons beside each video. You can change their labels or icons, or
@@ -418,19 +423,20 @@ A minimal study:
 
 #### Turning features on and off
 
-The newer settings (`randomGroup` and captions) can be left out entirely: left out means **off**, or the default shown, so older studies keep working. The rest are required.
+The newer settings (`randomGroup`, `shuffleInGroup` and captions) can be left out entirely: left out means **off**, or the default shown, so older studies keep working. The rest are required.
 
-| Setting                          | Where      | What it does                                                                                     |
-| -------------------------------- | ---------- | ------------------------------------------------------------------------------------------------ |
-| `display.videoBar`               | `display`  | Thin progress bar along the bottom of each video                                                 |
-| `display.leftText` / `rightText` | `display`  | Labels under the dislike / like buttons (`""` for none)                                          |
-| `display.leftIcon` / `rightIcon` | `display`  | Image URLs to replace the thumbs-down / thumbs-up icons                                          |
-| `controls.responseButtons`       | `controls` | Show the like / dislike buttons (the main recorded response)                                     |
-| `controls.pausing`               | `controls` | Tapping the video pauses / resumes it; pause count and paused time are recorded                  |
-| `controls.swipeUp`               | `controls` | Participants can swipe back to the previous block                                                |
-| `randomized`                     | study      | Shuffle every block for each participant                                                         |
-| `randomGroup`                    | block      | Blocks with the same `randomGroup` name are shuffled among themselves; all other blocks stay put |
-| video `title` / `description`    | block      | Caption in the bottom-left of the video. Blank hides it                                          |
+| Setting                          | Where      | What it does                                                                                         |
+| -------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| `display.videoBar`               | `display`  | Thin progress bar along the bottom of each video                                                     |
+| `display.leftText` / `rightText` | `display`  | Labels under the dislike / like buttons (`""` for none)                                              |
+| `display.leftIcon` / `rightIcon` | `display`  | Image URLs to replace the thumbs-down / thumbs-up icons                                              |
+| `controls.responseButtons`       | `controls` | Show the like / dislike buttons (the main recorded response)                                         |
+| `controls.pausing`               | `controls` | Tapping the video pauses / resumes it; pause count and paused time are recorded                      |
+| `controls.swipeUp`               | `controls` | Participants can swipe back to the previous block                                                    |
+| `randomized`                     | study      | Shuffle every block for each participant                                                             |
+| `randomGroup`                    | block      | Blocks with the same `randomGroup` form a group; groups trade places as units, other blocks stay put |
+| `shuffleInGroup`                 | block      | With `randomGroup`: also shuffle the blocks inside that group (true on any block turns it on)        |
+| video `title` / `description`    | block      | Caption in the bottom-left of the video. Blank hides it                                              |
 
 Captions are just text. There are no share or save buttons: the responses on a video are like / dislike, tap-to-pause, swiping and (when comments are on) liking and posting comments.
 

@@ -60,6 +60,8 @@ export interface BlockRow {
   random_group: string | null;
   /** In a fully randomized study, keeps the block at its position. */
   locked: boolean;
+  /** By-group randomization: shuffle the blocks inside this block's group (same on every block of the group). */
+  shuffle_in_group: boolean;
   /** Shown under the Like / Dislike buttons (video blocks only): "1234" or "1.2K"; null shows the word. */
   like_count: string | null;
   dislike_count: string | null;

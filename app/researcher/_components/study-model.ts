@@ -15,7 +15,8 @@ export type BlockType = BlockTypeValue;
  * following the tablet's rule in app/utils/runner/orderBlocks.ts (see `toStudyRows`).
  * - off:    randomized = false, no groups → fixed order
  * - all:    randomized = true → every block shuffled (groups are ignored, so none are stored)
- * - groups: randomized = false, researcher-chosen groups → shuffled within each group, others fixed
+ * - groups: randomized = false, researcher-chosen groups → the groups trade places (and, for groups in
+ *           `shuffled_groups`, their blocks are shuffled inside too); blocks with no group stay fixed
  */
 export type RandomizationMode = 'off' | 'all' | 'groups';
 
@@ -69,6 +70,11 @@ export interface StudySettings {
   camera_record: boolean;
   /** Calibrate each participant's eyes before the first block and record where on each video they look. */
   eye_tracking: boolean;
+  /**
+   * 'groups' randomization: groups whose blocks are also shuffled inside the group. Not a studies column:
+   * saved as blocks.shuffle_in_group on every block of these groups.
+   */
+  shuffled_groups: string[];
 }
 
 export type ButtonSide = 'left' | 'right';
@@ -151,9 +157,23 @@ export function createStudy(): StudyDraft {
       audio_record: false,
       camera_record: false,
       eye_tracking: false,
+      shuffled_groups: [],
     },
     blocks: [],
   };
+}
+
+/**
+ * Whether "By group" randomization changes anything: two or more groups trade places, or a group of two or
+ * more blocks is shuffled inside. `groups` holds each block's random_group.
+ */
+export function groupsCanShuffle(groups: string[], shuffledGroups: string[]): boolean {
+  const sizes = new Map<string, number>();
+  for (const raw of groups) {
+    const group = raw.trim();
+    if (group) sizes.set(group, (sizes.get(group) ?? 0) + 1);
+  }
+  return sizes.size >= 2 || shuffledGroups.some((group) => (sizes.get(group) ?? 0) >= 2);
 }
 
 /** Prefix of generated labels; matches the design document's data example (instruction1, video1, survey1). */
@@ -258,10 +278,15 @@ export function validateStudy(draft: StudyDraft): ValidationErrors {
     errors.randomization = 'Leave at least two blocks unlocked to shuffle, or choose another randomization option.';
   }
   if (s.randomization === 'groups') {
-    // Groups trade places with each other, so there must be at least two of them.
-    const groups = new Set(draft.blocks.map((block) => block.random_group.trim()).filter(Boolean));
-    if (groups.size < 2) {
-      errors.randomization = 'Put blocks into at least two groups, or choose another randomization option.';
+    // Something must move: two groups to trade places, or one group of two or more blocks shuffled inside.
+    if (
+      !groupsCanShuffle(
+        draft.blocks.map((block) => block.random_group),
+        s.shuffled_groups
+      )
+    ) {
+      errors.randomization =
+        'Put blocks into at least two groups, or turn on "Shuffle inside" for a group of two or more blocks.';
     }
   }
   // blocks.label is unique per study (the export's Block column must identify one block).
@@ -424,6 +449,10 @@ export function toStudyRows(
       label: block.label.trim(),
       // The tablet applies groups only when the study is not fully randomized.
       random_group: s.randomization === 'groups' ? blankToNull(block.random_group) : null,
+      shuffle_in_group:
+        s.randomization === 'groups' &&
+        !!block.random_group.trim() &&
+        s.shuffled_groups.includes(block.random_group.trim()),
       locked: s.randomization === 'all' && block.locked,
       like_count: null,
       dislike_count: null,
@@ -658,6 +687,11 @@ export function fromStudyRows(
       audio_record: study.audio_record ?? false,
       camera_record: study.camera_record ?? false,
       eye_tracking: study.eye_tracking ?? false,
+      shuffled_groups: [
+        ...new Set(
+          ordered.flatMap((block) => (block.random_group && block.shuffle_in_group ? [block.random_group.trim()] : []))
+        ),
+      ],
     },
     blocks: ordered.map((row) => blockFromRow(row, stored)),
   };
