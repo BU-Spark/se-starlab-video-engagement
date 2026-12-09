@@ -24,7 +24,7 @@ function useBlockRunner(blocks: Block[]) {
     []
   );
   const pressButton = useCallback(
-    (choice: LikeDislike, at = performance.now()) => dispatch({ type: 'button', choice, now: at }),
+    (choice: LikeDislike | null, at = performance.now()) => dispatch({ type: 'button', choice, now: at }),
     []
   );
   const chooseBubble = useCallback(

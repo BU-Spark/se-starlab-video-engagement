@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent, type SyntheticEvent } from 'react';
+import { countLabel } from '@/app/utils/counts';
 import { MAX_COMMENT_LENGTH } from '@/app/utils/runner';
 import { CommentSheetProps } from './CommentSheet.types';
 import styles from './CommentSheet.module.css';
@@ -25,12 +26,7 @@ const FLICK_MIN_PX = 30;
 // never reach the session (no swipe to another block, no tap-to-pause). Closing comes first.
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
-/** 1234 → "1,234"; 12500 → "12.5K", as on TikTok/Reels. */
-export function formatLikes(likes: number): string {
-  if (likes < 10_000) return likes.toLocaleString('en-US');
-  if (likes < 1_000_000) return +(likes / 1000).toFixed(1) + 'K';
-  return +(likes / 1_000_000).toFixed(1) + 'M';
-}
+export { formatLikes } from '@/app/utils/counts';
 
 interface Drag {
   pointerId: number;
@@ -232,7 +228,7 @@ export const CommentSheet = ({
               })}
             {comments.map((comment, i) => {
               const liked = likedComments.includes(i);
-              const likes = comment.likes === undefined ? undefined : comment.likes + (liked ? 1 : 0);
+              const likes = comment.likes === undefined ? undefined : countLabel(comment.likes, liked);
               return (
                 <li key={i} className={styles.comment}>
                   <span
@@ -256,7 +252,7 @@ export const CommentSheet = ({
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d={liked ? HEART : HEART_OUTLINE} fill="currentColor" />
                     </svg>
-                    {likes !== undefined && <span aria-label={`${likes} likes`}>{formatLikes(likes)}</span>}
+                    {likes !== undefined && <span aria-label={`${likes} likes`}>{likes}</span>}
                   </button>
                 </li>
               );

@@ -77,13 +77,14 @@ export function StudySession({
     likeComment(blockId, comment, liked, own, at);
   };
 
-  // A video's Like / Dislike stays shown (and locked) when the participant comes back to it later in the
-  // session, as on TikTok/Reels. The data records it on the viewing in which it was pressed.
-  const [responses, setResponses] = useState<Record<string, LikeDislike>>({});
+  // A video's Like / Dislike stays shown when the participant comes back to it later in the session, as on
+  // TikTok/Reels, and can still be switched, or taken back by tapping it again. The data records the
+  // choice on the viewing in which it was made (taken back = no choice on that viewing).
+  const [responses, setResponses] = useState<Record<string, LikeDislike | null>>({});
   const respond = (blockId: string, choice: LikeDislike, at: number) => {
-    if (responses[blockId]) return;
-    setResponses((all) => ({ ...all, [blockId]: choice }));
-    pressButton(choice, at);
+    const next = responses[blockId] === choice ? null : choice;
+    setResponses((all) => ({ ...all, [blockId]: next }));
+    pressButton(next, at);
   };
   const postCommentOn = (blockId: string, text: string, at: number) => {
     const clean = text.trim().slice(0, MAX_COMMENT_LENGTH);
@@ -167,6 +168,8 @@ export function StudySession({
             onCommentLike={(comment, liked, at, own) => likeCommentOn(block.id, comment, liked, at, own)}
             onCommentPost={(text, at) => postCommentOn(block.id, text, at)}
             response={responses[block.id] ?? null}
+            likeCount={block.likeCount}
+            dislikeCount={block.dislikeCount}
             onButton={(choice, at) => respond(block.id, choice, at)}
             onVideoStart={(at) => videoPlaying(block.id, at)}
             onPause={(at) => pauseVideo(block.id, at)}

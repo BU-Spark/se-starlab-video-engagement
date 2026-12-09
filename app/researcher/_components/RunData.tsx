@@ -5,10 +5,29 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import GazeHeatmap from './GazeHeatmap';
 import Icon from './Icon';
 import ResearcherShell from './ResearcherShell';
-import { buildRunsCsv, buildRunsZip, csvFileName, downloadCsv, downloadZip, zipFileName } from './csv';
+import {
+  buildRecordingsZip,
+  buildRunsCsv,
+  buildRunsZip,
+  csvFileName,
+  downloadBlob,
+  downloadCsv,
+  downloadZip,
+  recordingFileName,
+  zipFileName,
+} from './csv';
 import type { BlockViewRow, CommentLikeJson, RunRow } from '@/app/utils/supabase/database.types';
 import { formatClock, formatDateTime, formatDuration, formatMs } from './format';
-import { getStudy, getSupabase, listBlockViews, listRuns, recordingUrl, type LoadedStudy } from './study-repository';
+import {
+  deleteRunData,
+  downloadRecording,
+  getStudy,
+  getSupabase,
+  listBlockViews,
+  listRuns,
+  recordingUrl,
+  type LoadedStudy,
+} from './study-repository';
 import styles from './StudyBuilder.module.css';
 import page from './ResearcherPages.module.css';
 
@@ -30,6 +49,12 @@ function likedCommentsText(likes: CommentLikeJson[] | null | undefined): string 
 
 type Filter = 'all' | 'completed' | 'incomplete';
 
+/** A delete waiting for the researcher to confirm it: whole runs, or only their recordings. */
+interface PendingDelete {
+  ids: string[];
+  what: 'runs' | 'recordings';
+}
+
 type LoadState =
   | { status: 'loading' }
   | { status: 'missing' }
@@ -44,6 +69,9 @@ export default function RunData({ studyId }: { studyId: string }) {
   const [views, setViews] = useState<Record<string, BlockViewRow[] | 'loading' | { error: string }>>({});
   const [downloading, setDownloading] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -120,6 +148,32 @@ export default function RunData({ studyId }: { studyId: string }) {
     }
   }
 
+  /** Saves the participant's camera/microphone recordings: one file as itself, several as one zip. */
+  async function saveRecordings(targets: RunRow[], key: string) {
+    if (!supabase || state.status !== 'ready') return;
+    const withRecording = targets.filter((run) => run.recording_path);
+    if (!withRecording.length) return;
+    setDownloading(key);
+    setActionError(null);
+    try {
+      if (withRecording.length === 1) {
+        const [run] = withRecording;
+        downloadBlob(recordingFileName(run), await downloadRecording(supabase, run.recording_path!));
+      } else {
+        const files = [];
+        for (const run of withRecording) {
+          const blob = await downloadRecording(supabase, run.recording_path!);
+          files.push({ run, data: new Uint8Array(await blob.arrayBuffer()) });
+        }
+        downloadZip(zipFileName(state.loaded.study.name, 'recordings'), buildRecordingsZip(files));
+      }
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not download the recordings.');
+    } finally {
+      setDownloading(null);
+    }
+  }
+
   async function download(target: RunRow[] | 'all', key: string, format: 'csv' | 'zip' = 'csv') {
     if (state.status !== 'ready') return;
     const selected = target === 'all' ? runs : target;
@@ -144,8 +198,68 @@ export default function RunData({ studyId }: { studyId: string }) {
     }
   }
 
+  async function confirmDelete() {
+    if (!supabase || !pendingDelete || state.status !== 'ready') return;
+    const { ids, what } = pendingDelete;
+    const targets = state.runs.filter((run) => ids.includes(run.id));
+    setDeleting(true);
+    setActionError(null);
+    try {
+      await deleteRunData(supabase, targets, what);
+      setState((current) =>
+        current.status !== 'ready'
+          ? current
+          : {
+              ...current,
+              runs:
+                what === 'runs'
+                  ? current.runs.filter((run) => !ids.includes(run.id))
+                  : current.runs.map((run) =>
+                      ids.includes(run.id) ? { ...run, recording_path: null, recording_started_at: null } : run
+                    ),
+            }
+      );
+      if (what === 'runs') {
+        setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
+        if (open && ids.includes(open)) setOpen(null);
+      }
+      setPendingDelete(null);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not delete.');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  /** "Delete 3 runs and their data?" / "Delete the recording of P01?" */
+  function deleteQuestion({ ids, what }: PendingDelete): string {
+    const one = ids.length === 1 ? allRuns.find((run) => run.id === ids[0]) : undefined;
+    const subject = one ? one.participant_id : ids.length + ' runs';
+    return what === 'runs'
+      ? 'Delete ' + (one ? 'the run of ' + subject : subject) + ' with all data and recordings? This cannot be undone.'
+      : 'Delete the recording' + (one ? '' : 's') + ' of ' + subject + '? The data is kept. This cannot be undone.';
+  }
+
   const study = state.status === 'ready' ? state.loaded.study : null;
   const allRuns = state.status === 'ready' ? state.runs : [];
+  const selectedRuns = runs.filter((run) => selected.has(run.id));
+  const selectedRecordings = selectedRuns.filter((run) => run.recording_path);
+  const allShownSelected = runs.length > 0 && selectedRuns.length === runs.length;
+  const confirmBox = (target: PendingDelete) => (
+    <div role="group" aria-label="Confirm deletion" className={styles.deleteConfirmation}>
+      <span>{deleteQuestion(target)}</span>
+      <button type="button" disabled={deleting} onClick={() => setPendingDelete(null)}>
+        Cancel
+      </button>
+      <button type="button" className={styles.confirmDelete} disabled={deleting} onClick={() => void confirmDelete()}>
+        {deleting
+          ? 'Deleting…'
+          : target.what === 'runs'
+            ? 'Delete'
+            : 'Delete recording' + (target.ids.length > 1 ? 's' : '')}
+      </button>
+    </div>
+  );
   const lastSync = allRuns.reduce<string | null>(
     (latest, run) => (!latest || run.synced_at > latest ? run.synced_at : latest),
     null
@@ -241,7 +355,48 @@ export default function RunData({ studyId }: { studyId: string }) {
                 </button>
               ))}
             </div>
+            {selectedRuns.length > 0 && (
+              <span className={page.actionGroup}>
+                <span className={page.subtle}>{selectedRuns.length} selected</span>
+                {selectedRecordings.length > 0 && (
+                  <button
+                    type="button"
+                    className={page.linkButton}
+                    disabled={downloading !== null}
+                    onClick={() => void saveRecordings(selectedRecordings, 'recordings')}
+                  >
+                    {downloading === 'recordings'
+                      ? 'Preparing…'
+                      : 'Download recordings (' + selectedRecordings.length + ')'}
+                  </button>
+                )}
+                {selectedRecordings.length > 0 && (
+                  <button
+                    type="button"
+                    className={page.dangerLink}
+                    disabled={deleting}
+                    onClick={() =>
+                      setPendingDelete({ ids: selectedRecordings.map((run) => run.id), what: 'recordings' })
+                    }
+                  >
+                    Delete recordings ({selectedRecordings.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={page.dangerLink}
+                  disabled={deleting}
+                  onClick={() => setPendingDelete({ ids: selectedRuns.map((run) => run.id), what: 'runs' })}
+                >
+                  Delete runs ({selectedRuns.length})
+                </button>
+                <button type="button" className={page.linkButton} onClick={() => setSelected(new Set())}>
+                  Clear
+                </button>
+              </span>
+            )}
           </div>
+          {pendingDelete && pendingDelete.ids.length > 1 && confirmBox(pendingDelete)}
           {actionError && (
             <div className={styles.saveError} role="alert">
               <Icon name="info" size={17} />
@@ -257,6 +412,14 @@ export default function RunData({ studyId }: { studyId: string }) {
               <table className={page.table}>
                 <thead>
                   <tr>
+                    <th scope="col">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all shown runs"
+                        checked={allShownSelected}
+                        onChange={() => setSelected(allShownSelected ? new Set() : new Set(runs.map((run) => run.id)))}
+                      />
+                    </th>
                     <th scope="col">Participant</th>
                     <th scope="col">Started</th>
                     <th scope="col">Status</th>
@@ -273,6 +436,21 @@ export default function RunData({ studyId }: { studyId: string }) {
                     return (
                       <Fragment key={run.id}>
                         <tr>
+                          <td>
+                            <input
+                              type="checkbox"
+                              aria-label={'Select the run of ' + run.participant_id}
+                              checked={selected.has(run.id)}
+                              onChange={() =>
+                                setSelected((current) => {
+                                  const next = new Set(current);
+                                  if (next.has(run.id)) next.delete(run.id);
+                                  else next.add(run.id);
+                                  return next;
+                                })
+                              }
+                            />
+                          </td>
                           <td data-label="Participant">
                             <span className={page.primaryCell}>{run.participant_id}</span>
                           </td>
@@ -286,7 +464,7 @@ export default function RunData({ studyId }: { studyId: string }) {
                           </td>
                           <td data-label="Duration">{formatDuration(run.started_at, run.completed_at)}</td>
                           <td data-label="Synced">{formatDateTime(run.synced_at)}</td>
-                          <td className={page.actions}>
+                          <td className={`${page.actions} ${page.wrapActions}`}>
                             <span className={page.actionGroup}>
                               <button
                                 type="button"
@@ -309,17 +487,51 @@ export default function RunData({ studyId }: { studyId: string }) {
                                 <button
                                   type="button"
                                   className={page.linkButton}
+                                  title="Watch the participant's camera recording in a new tab"
                                   onClick={() => void openRecording(run)}
                                 >
-                                  Recording
+                                  Watch recording
                                 </button>
                               )}
+                              {run.recording_path && (
+                                <button
+                                  type="button"
+                                  className={page.linkButton}
+                                  disabled={downloading !== null}
+                                  onClick={() => void saveRecordings([run], 'rec-' + run.id)}
+                                >
+                                  {downloading === 'rec-' + run.id ? 'Preparing…' : 'Download recording'}
+                                </button>
+                              )}
+                              {run.recording_path && (
+                                <button
+                                  type="button"
+                                  className={page.dangerLink}
+                                  disabled={deleting}
+                                  onClick={() => setPendingDelete({ ids: [run.id], what: 'recordings' })}
+                                >
+                                  Delete recording
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className={page.dangerLink}
+                                disabled={deleting}
+                                onClick={() => setPendingDelete({ ids: [run.id], what: 'runs' })}
+                              >
+                                Delete
+                              </button>
                             </span>
                           </td>
                         </tr>
+                        {pendingDelete?.ids.length === 1 && pendingDelete.ids[0] === run.id && (
+                          <tr>
+                            <td colSpan={7}>{confirmBox(pendingDelete)}</td>
+                          </tr>
+                        )}
                         {open === run.id && (
                           <tr className={page.detailRow} id={'views-' + run.id}>
-                            <td colSpan={6}>
+                            <td colSpan={7}>
                               {entry === 'loading' || entry === undefined ? (
                                 <p className={page.subtle}>Loading block views…</p>
                               ) : !Array.isArray(entry) ? (

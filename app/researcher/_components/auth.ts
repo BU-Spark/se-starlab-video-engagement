@@ -4,9 +4,10 @@ export const LOGIN_PATH = '/researcher/login';
 export const FORGOT_PATH = '/researcher/forgot-password';
 export const RESET_PATH = '/researcher/reset-password';
 export const HOME_PATH = '/researcher/studies';
+export const SIGNUP_PATH = '/researcher/signup';
 
 /** Pages a signed-out visitor may open. The reset page is also open to signed-in researchers. */
-export const PUBLIC_PATHS: readonly string[] = [LOGIN_PATH, FORGOT_PATH, RESET_PATH];
+export const PUBLIC_PATHS: readonly string[] = [LOGIN_PATH, FORGOT_PATH, RESET_PATH, SIGNUP_PATH];
 
 /** Shortest password Supabase accepts (supabase/config.toml, minimum_password_length). */
 export const MIN_PASSWORD_LENGTH = 8;
@@ -65,6 +66,17 @@ export function readAuthLink(href: string): AuthLink {
 
   if (query.get('code')) return { kind: 'code' };
   return { kind: 'none' };
+}
+
+/** "k7q2 m9xd" → "K7Q2M9XD", as the database stores invite codes. */
+export function normalizeInviteCode(input: string): string {
+  return input.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+}
+
+/** "K7Q2M9XD" → "K7Q2-M9XD", easier to read out and type. */
+export function formatInviteCode(code: string): string {
+  const clean = normalizeInviteCode(code);
+  return clean.length > 4 ? clean.slice(0, 4) + '-' + clean.slice(4) : clean;
 }
 
 /** First problem with a new password, or null when it can be saved. */

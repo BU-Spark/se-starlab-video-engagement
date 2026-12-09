@@ -161,7 +161,26 @@ export function zipFileName(studyName: string, suffix: string): string {
   return slug(studyName) + '_' + slug(suffix) + '.zip';
 }
 
-function downloadBlob(fileName: string, blob: Blob) {
+/** "P01_2026-12-06T14-03-22Z.webm": participant + session start, with the recording's own file type. */
+export function recordingFileName(run: Pick<RunRow, 'participant_id' | 'started_at' | 'recording_path'>): string {
+  const extension = run.recording_path?.split('.').pop() || 'webm';
+  // The database may write "2026-12-06 14:03:22.12+00:00"; the file name always gets "2026-12-06T14-03-22Z".
+  const started = new Date(run.started_at);
+  const time = isNaN(started.getTime())
+    ? slug(run.started_at)
+    : started
+        .toISOString()
+        .replace(/\.\d+Z$/, 'Z')
+        .replace(/:/g, '-');
+  return slug(run.participant_id) + '_' + time + '.' + extension;
+}
+
+/** The participants' recordings in one zip, under recordings/ (stored, not compressed: video does not shrink). */
+export function buildRecordingsZip(files: { run: RunRow; data: Uint8Array }[]): Uint8Array {
+  return createZip(files.map(({ run, data }) => ({ name: 'recordings/' + recordingFileName(run), data })));
+}
+
+export function downloadBlob(fileName: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

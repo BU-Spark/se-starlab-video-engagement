@@ -45,7 +45,8 @@ export type StudyInsert = Omit<StudyRow, 'created_at' | 'updated_at' | 'active_u
 export interface CommentJson {
   author: string;
   text: string;
-  likes?: number;
+  /** A whole number, or a short form such as "1.2K" kept as typed. */
+  likes?: number | string;
 }
 
 /** public.blocks */
@@ -57,6 +58,13 @@ export interface BlockRow {
   label: string;
   /** Used only when the study is not randomized; null keeps the block in place. */
   random_group: string | null;
+  /** In a fully randomized study, keeps the block at its position. */
+  locked: boolean;
+  /** By-group randomization: shuffle the blocks inside this block's group (same on every block of the group). */
+  shuffle_in_group: boolean;
+  /** Shown under the Like / Dislike buttons (video blocks only): "1234" or "1.2K"; null shows the word. */
+  like_count: string | null;
+  dislike_count: string | null;
   /** Instruction text (instructions blocks only). */
   body: string | null;
   /** Storage object path (video blocks only). */
@@ -77,6 +85,18 @@ export interface BlockRow {
 }
 
 export type BlockInsert = Omit<BlockRow, 'created_at'>;
+
+/** public.invite_codes — one-time codes researchers give to new researchers (who invited whom). */
+export interface InviteRow {
+  code: string;
+  created_by: string | null;
+  created_by_email: string | null;
+  created_at: string;
+  expires_at: string;
+  used_by: string | null;
+  used_by_email: string | null;
+  used_at: string | null;
+}
 
 /** public.runs — one participant session on the tablet. */
 export interface RunRow {

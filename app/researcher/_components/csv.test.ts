@@ -1,4 +1,14 @@
-import { buildGazeCsv, buildRunsCsv, buildRunsZip, csvCell, csvFileName, CSV_COLUMNS, zipFileName } from './csv';
+import {
+  buildGazeCsv,
+  buildRecordingsZip,
+  buildRunsCsv,
+  buildRunsZip,
+  csvCell,
+  csvFileName,
+  CSV_COLUMNS,
+  recordingFileName,
+  zipFileName,
+} from './csv';
 import { crc32 } from './zip';
 import { TextDecoder, TextEncoder } from 'util';
 import type { BlockViewRow, RunRow } from '@/app/utils/supabase/database.types';
@@ -184,4 +194,26 @@ test('gaze CSV: one row per sample, labelled with participant, calibration error
     'P001,r1,0.07,clip,2,67,66,0.51,0.26',
     '',
   ]);
+});
+
+describe('recording downloads', () => {
+  const recorded = {
+    participant_id: 'P 01/a',
+    started_at: '2026-12-06T14:03:22.123Z',
+    recording_path: 'study/run-1.mp4',
+  };
+
+  it('names a recording after the participant and session start, keeping its file type', () => {
+    expect(recordingFileName(recorded)).toBe('P_01_a_2026-12-06T14-03-22Z.mp4');
+    expect(recordingFileName({ ...recorded, started_at: '2026-12-06 14:03:22.5+00:00' })).toBe(
+      'P_01_a_2026-12-06T14-03-22Z.mp4'
+    );
+    expect(recordingFileName({ ...recorded, recording_path: 'study/run-1.webm' })).toMatch(/\.webm$/);
+  });
+
+  it('puts several recordings in one zip under recordings/', () => {
+    const zip = buildRecordingsZip([{ run: { ...run('r1', 'P 01/a'), ...recorded }, data: new Uint8Array([1, 2, 3]) }]);
+    const text = new TextDecoder().decode(zip);
+    expect(text).toContain('recordings/P_01_a_2026-12-06T14-03-22Z.mp4');
+  });
 });

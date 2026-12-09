@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
 import type { LikeDislike } from '@/app/types';
+import { countLabel } from '@/app/utils/counts';
 import { CommentSheet } from '../CommentSheet';
 import { VideoSlideProps } from './VideoSlide.types';
 import styles from './VideoSlide.module.css';
@@ -50,6 +51,8 @@ export const VideoSlide = ({
   onCommentLike,
   onCommentPost,
   response,
+  likeCount,
+  dislikeCount,
   onButton,
   onVideoStart,
   onPause,
@@ -175,8 +178,9 @@ export const VideoSlide = ({
     }
   };
 
-  // Always labelled Like/Dislike: the old per-study button text could contradict the thumb.
-  const responseButton = (choice: LikeDislike, iconSrc: string | undefined) => {
+  // Labelled Like/Dislike, or with the count the researcher set for this video (the old per-study button
+  // text could contradict the thumb). The participant can switch sides or tap again to take it back.
+  const responseButton = (choice: LikeDislike, iconSrc: string | undefined, count: number | string | undefined) => {
     const chosen = response === choice;
     return (
       <button
@@ -184,7 +188,6 @@ export const VideoSlide = ({
         className={clsx(styles.responseButton, chosen && styles.chosen, response !== null && !chosen && styles.dimmed)}
         aria-pressed={chosen}
         aria-label={choice}
-        disabled={response !== null}
         onPointerDown={(e) => {
           downAt.current = e.timeStamp;
         }}
@@ -206,7 +209,7 @@ export const VideoSlide = ({
             />
           )}
         </span>
-        <span className={styles.buttonText}>{choice}</span>
+        <span className={styles.buttonText}>{count === undefined ? choice : countLabel(count, chosen)}</span>
       </button>
     );
   };
@@ -343,8 +346,8 @@ export const VideoSlide = ({
         {hasRail && (
           <div className={styles.rail}>
             {/* The right_button_* settings style the Like button and the left_button_* settings the Dislike button. */}
-            {controls.responseButtons && responseButton('Like', rightIconSrc)}
-            {controls.responseButtons && responseButton('Dislike', leftIconSrc)}
+            {controls.responseButtons && responseButton('Like', rightIconSrc, likeCount)}
+            {controls.responseButtons && responseButton('Dislike', leftIconSrc, dislikeCount)}
             {showComments && (
               <button
                 type="button"

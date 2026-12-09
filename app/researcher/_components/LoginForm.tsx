@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import AuthFrame from './AuthFrame';
 import Icon from './Icon';
-import { FORGOT_PATH, HOME_PATH, authErrorMessage } from './auth';
+import { FORGOT_PATH, HOME_PATH, SIGNUP_PATH, authErrorMessage } from './auth';
 import { getSupabase } from './study-repository';
 import styles from './StudyBuilder.module.css';
 import auth from './LoginForm.module.css';
@@ -105,6 +105,12 @@ export default function LoginForm({ next, passwordReset = false }: { next: strin
           <button type="submit" className={styles.primaryButton} disabled={busy || !email || !password}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
+          <p className={auth.footer}>
+            New researcher?{' '}
+            <Link href={SIGNUP_PATH} className={auth.textLink}>
+              Create an account with an invite code
+            </Link>
+          </p>
         </>
       )}
     </AuthFrame>

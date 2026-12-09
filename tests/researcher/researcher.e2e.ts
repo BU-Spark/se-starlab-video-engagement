@@ -29,8 +29,10 @@ test('1. The real page opens and its settings can be edited', async ({ page }) =
   await page.getByRole('button', { name: 'By group', exact: true }).click();
   await expect(page.getByRole('button', { name: 'By group', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('switch', { name: 'Swipe back', exact: true }).click();
-  // Comments, share and save were removed from the study: the builder has no switches for them.
-  await expect(page.getByRole('switch', { name: /comment|share|save/i })).toHaveCount(0);
+  // Share and save were removed from the study: the builder has no switches for them. (Comments came back
+  // as researcher-written comments, with their own switch.)
+  await expect(page.getByRole('switch', { name: /share|save/i })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Comments', exact: true })).toHaveCount(1);
   await expect(page.getByRole('switch', { name: 'Swipe back', exact: true })).toHaveAttribute('aria-checked', 'true');
 
   await page.getByLabel('Dislike button icon', { exact: true }).setInputFiles(fixture('button-icon.svg'));

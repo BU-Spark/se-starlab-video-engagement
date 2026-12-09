@@ -23,6 +23,10 @@ export function createResearcherWorkspace() {
       'app/globals.css',
       'app/components/ErrorBoundary',
       'app/utils/supabase',
+      // Shared with the tablet: the block shuffle (shuffle preview, groups) and like-count formatting.
+      'app/utils/runner/orderBlocks.ts',
+      'app/utils/counts.ts',
+      'app/types',
       'package.json',
       'package-lock.json',
       'tsconfig.json',

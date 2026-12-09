@@ -1,3 +1,4 @@
+import { COUNT_HINT, parseCount } from '@/app/utils/counts';
 import type {
   BlockInsert,
   BlockRow,
@@ -14,7 +15,8 @@ export type BlockType = BlockTypeValue;
  * following the tablet's rule in app/utils/runner/orderBlocks.ts (see `toStudyRows`).
  * - off:    randomized = false, no groups → fixed order
  * - all:    randomized = true → every block shuffled (groups are ignored, so none are stored)
- * - groups: randomized = false, researcher-chosen groups → shuffled within each group, others fixed
+ * - groups: randomized = false, researcher-chosen groups → the groups trade places (and, for groups in
+ *           `shuffled_groups`, their blocks are shuffled inside too); blocks with no group stay fixed
  */
 export type RandomizationMode = 'off' | 'all' | 'groups';
 
@@ -68,6 +70,11 @@ export interface StudySettings {
   camera_record: boolean;
   /** Calibrate each participant's eyes before the first block and record where on each video they look. */
   eye_tracking: boolean;
+  /**
+   * 'groups' randomization: groups whose blocks are also shuffled inside the group. Not a studies column:
+   * saved as blocks.shuffle_in_group on every block of these groups.
+   */
+  shuffled_groups: string[];
 }
 
 export type ButtonSide = 'left' | 'right';
@@ -92,12 +99,23 @@ interface BlockBase {
   label: string;
   /** blocks.random_group — only used when randomization is 'groups'. */
   random_group: string;
+  /** blocks.locked — only used when randomization is 'all': the block keeps its position. */
+  locked: boolean;
 }
 
 export type DraftBlock = BlockBase &
   (
     | { type: 'instructions'; body: string }
-    | { type: 'video'; media: Media | null; title: string; description: string; comments: DraftComment[] }
+    | {
+        type: 'video';
+        media: Media | null;
+        title: string;
+        description: string;
+        comments: DraftComment[];
+        /** Raw input text shown under the Like / Dislike buttons ("1234", "1.2K"); blank shows the word. */
+        like_count: string;
+        dislike_count: string;
+      }
     | { type: 'survey'; prompt: string; options: SurveyOption[] }
   );
 
@@ -139,9 +157,23 @@ export function createStudy(): StudyDraft {
       audio_record: false,
       camera_record: false,
       eye_tracking: false,
+      shuffled_groups: [],
     },
     blocks: [],
   };
+}
+
+/**
+ * Whether "By group" randomization changes anything: two or more groups trade places, or a group of two or
+ * more blocks is shuffled inside. `groups` holds each block's random_group.
+ */
+export function groupsCanShuffle(groups: string[], shuffledGroups: string[]): boolean {
+  const sizes = new Map<string, number>();
+  for (const raw of groups) {
+    const group = raw.trim();
+    if (group) sizes.set(group, (sizes.get(group) ?? 0) + 1);
+  }
+  return sizes.size >= 2 || shuffledGroups.some((group) => (sizes.get(group) ?? 0) >= 2);
 }
 
 /** Prefix of generated labels; matches the design document's data example (instruction1, video1, survey1). */
@@ -165,9 +197,11 @@ export function createComment(): DraftComment {
 }
 
 export function createBlock(type: BlockType, existing: DraftBlock[] = []): DraftBlock {
-  const base = { id: createId(), label: defaultLabel(type, existing), random_group: '' };
+  const base = { id: createId(), label: defaultLabel(type, existing), random_group: '', locked: false };
   if (type === 'instructions') return { ...base, type, body: '' };
-  if (type === 'video') return { ...base, type, media: null, title: '', description: '', comments: [] };
+  if (type === 'video') {
+    return { ...base, type, media: null, title: '', description: '', comments: [], like_count: '', dislike_count: '' };
+  }
   return {
     ...base,
     type,
@@ -228,8 +262,6 @@ export function moveBlockTo(blocks: DraftBlock[], id: string, toIndex: number): 
   return next;
 }
 
-const LIKES_PATTERN = /^\d{1,9}$/;
-
 export function validateStudy(draft: StudyDraft): ValidationErrors {
   const errors: ValidationErrors = {};
   const s = draft.settings;
@@ -242,14 +274,19 @@ export function validateStudy(draft: StudyDraft): ValidationErrors {
         icon.status === 'error' ? 'Replace or remove this unreadable image.' : 'Wait for the image preview to load.';
     }
   }
+  if (s.randomization === 'all' && draft.blocks.filter((block) => !block.locked).length < 2) {
+    errors.randomization = 'Leave at least two blocks unlocked to shuffle, or choose another randomization option.';
+  }
   if (s.randomization === 'groups') {
-    const sizes = new Map<string, number>();
-    for (const block of draft.blocks) {
-      const group = block.random_group.trim();
-      if (group) sizes.set(group, (sizes.get(group) ?? 0) + 1);
-    }
-    if (![...sizes.values()].some((size) => size >= 2)) {
-      errors.randomization = 'Give at least two blocks the same group name, or choose another randomization option.';
+    // Something must move: two groups to trade places, or one group of two or more blocks shuffled inside.
+    if (
+      !groupsCanShuffle(
+        draft.blocks.map((block) => block.random_group),
+        s.shuffled_groups
+      )
+    ) {
+      errors.randomization =
+        'Put blocks into at least two groups, or turn on "Shuffle inside" for a group of two or more blocks.';
     }
   }
   // blocks.label is unique per study (the export's Block column must identify one block).
@@ -276,10 +313,10 @@ export function validateStudy(draft: StudyDraft): ValidationErrors {
       for (const comment of block.comments) {
         if (!comment.author.trim()) errors[comment.id + '.author'] = 'Enter a name.';
         if (!comment.text.trim()) errors[comment.id + '.text'] = 'Enter the comment text.';
-        if (comment.likes.trim() && !LIKES_PATTERN.test(comment.likes.trim().replace(/,/g, ''))) {
-          errors[comment.id + '.likes'] = 'Use a whole number, or leave blank to hide likes.';
-        }
+        if (parseCount(comment.likes) === undefined) errors[comment.id + '.likes'] = COUNT_HINT;
       }
+      if (parseCount(block.like_count) === undefined) errors[block.id + '.like_count'] = COUNT_HINT;
+      if (parseCount(block.dislike_count) === undefined) errors[block.id + '.dislike_count'] = COUNT_HINT;
     }
     if (block.type === 'survey') {
       if (!block.prompt.trim()) errors[block.id + '.prompt'] = 'Enter a survey question.';
@@ -361,8 +398,8 @@ function commentsToJson(comments: DraftComment[]): CommentJson[] | null {
   if (!comments.length) return null;
   return comments.map((comment) => {
     const json: CommentJson = { author: comment.author.trim(), text: comment.text.trim() };
-    const likes = comment.likes.trim().replace(/,/g, '');
-    if (likes) json.likes = Number(likes);
+    const likes = parseCount(comment.likes);
+    if (likes != null) json.likes = likes;
     return json;
   });
 }
@@ -412,6 +449,13 @@ export function toStudyRows(
       label: block.label.trim(),
       // The tablet applies groups only when the study is not fully randomized.
       random_group: s.randomization === 'groups' ? blankToNull(block.random_group) : null,
+      shuffle_in_group:
+        s.randomization === 'groups' &&
+        !!block.random_group.trim() &&
+        s.shuffled_groups.includes(block.random_group.trim()),
+      locked: s.randomization === 'all' && block.locked,
+      like_count: null,
+      dislike_count: null,
       body: null,
       video_path: null,
       file_name: null,
@@ -428,6 +472,10 @@ export function toStudyRows(
       row.title = blankToNull(block.title);
       row.description = blankToNull(block.description);
       row.comments = commentsToJson(block.comments);
+      const likeCount = parseCount(block.like_count);
+      const dislikeCount = parseCount(block.dislike_count);
+      row.like_count = likeCount == null ? null : String(likeCount);
+      row.dislike_count = dislikeCount == null ? null : String(dislikeCount);
     }
     if (block.type === 'survey') {
       row.prompt = block.prompt.trim();
@@ -555,7 +603,7 @@ function storedMedia(signedUrls: Record<string, string>) {
 }
 
 function blockFromRow(row: BlockRow, stored: ReturnType<typeof storedMedia>): DraftBlock {
-  const base = { id: row.id, label: row.label, random_group: row.random_group ?? '' };
+  const base = { id: row.id, label: row.label, random_group: row.random_group ?? '', locked: row.locked ?? false };
   if (row.type === 'video') {
     return {
       ...base,
@@ -567,8 +615,10 @@ function blockFromRow(row: BlockRow, stored: ReturnType<typeof storedMedia>): Dr
         id: createId(),
         author: comment.author ?? '',
         text: comment.text ?? '',
-        likes: typeof comment.likes === 'number' ? String(comment.likes) : '',
+        likes: typeof comment.likes === 'number' || typeof comment.likes === 'string' ? String(comment.likes) : '',
       })),
+      like_count: row.like_count ?? '',
+      dislike_count: row.dislike_count ?? '',
     };
   }
   if (row.type === 'survey') {
@@ -594,7 +644,7 @@ export function importBlocks(
     const block = blockFromRow(row, stored);
     const label = labels.includes(block.label) ? copyName(block.label, labels) : block.label;
     labels.push(label);
-    return { ...block, id: createId(), label, random_group: '' };
+    return { ...block, id: createId(), label, random_group: '', locked: false };
   });
 }
 
@@ -637,6 +687,11 @@ export function fromStudyRows(
       audio_record: study.audio_record ?? false,
       camera_record: study.camera_record ?? false,
       eye_tracking: study.eye_tracking ?? false,
+      shuffled_groups: [
+        ...new Set(
+          ordered.flatMap((block) => (block.random_group && block.shuffle_in_group ? [block.random_group.trim()] : []))
+        ),
+      ],
     },
     blocks: ordered.map((row) => blockFromRow(row, stored)),
   };

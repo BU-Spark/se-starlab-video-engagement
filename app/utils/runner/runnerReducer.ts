@@ -51,7 +51,8 @@ export type RunnerAction =
   | { type: 'start'; now: number; iso: string }
   | { type: 'next'; now: number; iso: string }
   | { type: 'previous'; now: number; iso: string }
-  | { type: 'button'; choice: LikeDislike; now: number }
+  /** The video's Like / Dislike is now `choice`; null = the participant took it back. */
+  | { type: 'button'; choice: LikeDislike | null; now: number }
   | { type: 'bubble'; option: string; now: number }
   // Video events carry the block id: a late media event must not land on the block shown after it.
   | { type: 'videoPlaying'; blockId: string; iso: string }
@@ -160,14 +161,18 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
     }
 
     case 'button': {
-      // Video response buttons: only the first press counts and it cannot be switched.
-      if (!state.current || state.current.likeDislike !== null) return state;
+      // Video response buttons: the session decides the new choice (switching sides, or null when taken
+      // back). The data keeps the final choice with the time of the first tap in this viewing; a choice taken
+      // back has no time (the database requires both or neither).
+      if (!state.current) return state;
+      const { current } = state;
       return {
         ...state,
         current: {
-          ...state.current,
+          ...current,
           likeDislike: action.choice,
-          likeDislikeTimeMs: Math.round(action.now - state.current.startedAt),
+          likeDislikeTimeMs:
+            action.choice === null ? null : (current.likeDislikeTimeMs ?? Math.round(action.now - current.startedAt)),
         },
       };
     }

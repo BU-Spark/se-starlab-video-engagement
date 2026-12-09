@@ -29,8 +29,12 @@ export interface VideoSlideProps {
   onCommentLike?: (comment: number, liked: boolean, timeStamp: number, own: boolean) => void;
   /** The participant posted a comment; `timeStamp` is on the performance.now() clock */
   onCommentPost?: (text: string, timeStamp: number) => void;
-  /** Like or Dislike if already pressed during this viewing; both buttons lock once set */
+  /** Like or Dislike while one is chosen during this viewing; the participant can switch or take it back */
   response: LikeDislike | null;
+  /** Shown under the Like button instead of the word (a number or "1.2K"); the participant's like adds 1 to a number */
+  likeCount?: number | string;
+  /** Shown under the Dislike button instead of the word */
+  dislikeCount?: number | string;
   /** `timeStamp` is the touch time on the performance.now() clock */
   onButton: (choice: LikeDislike, timeStamp: number) => void;
   /** The active video started playing (`playing` event); `timeStamp` is on the performance.now() clock */

@@ -26,16 +26,19 @@ describe('runnerReducer', () => {
     ]);
   });
 
-  it('records only the first video button press', () => {
+  it('keeps the final Like/Dislike with its first-tap time; a choice taken back has no time', () => {
     const state = run([
       { type: 'start', now: 0, iso },
       { type: 'next', now: 1000, iso },
       { type: 'button', choice: 'Dislike', now: 5200 },
       { type: 'button', choice: 'Like', now: 6000 },
       { type: 'next', now: 7000, iso },
+      { type: 'button', choice: 'Like', now: 7500 },
+      { type: 'button', choice: null, now: 7800 },
+      { type: 'next', now: 8000, iso },
     ]);
-    expect(state.rows[1]).toMatchObject({ likeDislike: 'Dislike', likeDislikeTimeMs: 4200 });
-    expect(state.rows[1]).toMatchObject({ surveyAnswer: null, surveyTimeMs: null });
+    expect(state.rows[1]).toMatchObject({ likeDislike: 'Like', likeDislikeTimeMs: 4200 });
+    expect(state.rows[2]).toMatchObject({ likeDislike: null, likeDislikeTimeMs: null });
   });
 
   it('lets survey answers switch but keeps the first-touch time', () => {

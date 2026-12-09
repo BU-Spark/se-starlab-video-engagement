@@ -61,7 +61,7 @@ describe('StudySession', () => {
     expect(run.rows.every((r) => r.watchTimeMs >= 0)).toBe(true);
   });
 
-  it("keeps a video's Like shown and locked when the participant comes back to it", () => {
+  it("keeps a video's Like shown when the participant comes back to it, and lets them change it", () => {
     render(
       <StudySession
         study={study}
@@ -76,8 +76,12 @@ describe('StudySession', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Like' }));
     next();
     back();
-    expect(screen.getByRole('button', { name: 'Like' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Dislike' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Like' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Dislike' }));
+    expect(screen.getByRole('button', { name: 'Dislike' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Like' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Dislike' }));
+    expect(screen.getByRole('button', { name: 'Dislike' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('uses the preloaded blob URL for videos', () => {

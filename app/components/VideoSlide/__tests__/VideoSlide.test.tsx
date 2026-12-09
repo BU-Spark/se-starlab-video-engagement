@@ -66,13 +66,32 @@ describe('VideoSlide', () => {
     expect(screen.getByText('Dislike')).toBeInTheDocument();
   });
 
-  it('locks both buttons once a response is recorded', () => {
+  it('keeps both buttons usable after a response so the participant can switch', () => {
+    const onButton = jest.fn();
     render(
-      <VideoSlide src="/v.mp4" active display={display} controls={controls} response="Dislike" onButton={jest.fn()} />
+      <VideoSlide src="/v.mp4" active display={display} controls={controls} response="Dislike" onButton={onButton} />
     );
-    expect(screen.getByRole('button', { name: 'Dislike' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Like' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Dislike' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+    expect(onButton).toHaveBeenCalledWith('Like', expect.any(Number));
+  });
+
+  it("shows the video's counts instead of the words, adding the participant's like to a number", () => {
+    render(
+      <VideoSlide
+        src="/v.mp4"
+        active
+        display={display}
+        controls={controls}
+        response="Like"
+        likeCount={12_499}
+        dislikeCount="1.2K"
+        onButton={jest.fn()}
+      />
+    );
+    expect(screen.getByText('12.5K')).toBeInTheDocument();
+    expect(screen.getByText('1.2K')).toBeInTheDocument();
+    expect(screen.queryByText('Like')).not.toBeInTheDocument();
   });
 
   it('hides the buttons when the study turns them off', () => {
