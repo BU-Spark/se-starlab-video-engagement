@@ -282,6 +282,38 @@ Prettier (`.prettierrc`).
 key). These values are built into the app, so changing one requires a new build. New migrations go to the cloud with `npx supabase db push` after `npx supabase link`. The allow-list table
 behind researcher login comes from `supabase/migrations/20261114000100_researcher_access.sql`.
 
+## Tech stack
+
+| Layer              | What we use                                                                                                                                                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend framework | [Next.js 15](https://nextjs.org/docs) (App Router) with React 19 and TypeScript; one app serves both front ends                                                                                                                                    |
+| Styling            | Plain CSS Modules (`*.module.css` next to each component) and `clsx`; no UI component library or design system                                                                                                                                     |
+| Database and auth  | [Supabase](https://supabase.com/docs): Postgres with Row Level Security, Auth (email + password, invite codes), Storage (videos, icons, recordings) and Realtime (live study and download updates)                                                 |
+| Backend logic      | No custom API routes: the front ends call Supabase directly. Server-side rules are SQL in `supabase/migrations/` (RLS policies, `submit_run`, `delete_runs`, invite functions and triggers)                                                        |
+| Python backend     | FastAPI in Docker (`backend/`), only a `/health` endpoint so far; kept for future server-side work                                                                                                                                                 |
+| On the tablet      | IndexedDB (downloaded videos, waiting recordings), localStorage (queued uploads), MediaRecorder (audio/camera), [MediaPipe Tasks Vision](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (eye tracking, runs on the device) |
+| Testing            | Jest + React Testing Library (unit and component), Playwright (researcher end-to-end), pytest (Python backend)                                                                                                                                     |
+| Tooling and CI     | ESLint, Prettier, Husky + lint-staged; GitHub Actions (`.github/workflows/`) run lint, tests and build on pushes and PRs to `dev` and `main`                                                                                                       |
+| Hosting            | [Railway](https://railway.com) (the Next.js app) and Supabase Cloud (project "Starlab Video Project")                                                                                                                                              |
+
+No ORM is used; the database types are in `app/utils/supabase/database.types.ts`. Third-party services: Supabase,
+Railway and Google MediaPipe (model files are copied into `public/mediapipe/` by `scripts/copy-mediapipe.mjs`, so
+the tablet loads them from our own site).
+
+## Where to find the keys
+
+- **Supabase URL and publishable key:** Supabase dashboard → project "Starlab Video Project" → Project Settings → API
+  Keys. The same page has the **secret key** (server only; never put it in a `NEXT_PUBLIC_` variable or commit it).
+- **Railway variables:** Railway dashboard → the project → the web service → **Variables**.
+- **Researcher PIN for the tablet exit:** the `NEXT_PUBLIC_RESEARCHER_PIN` value on Railway.
+- **Logins** (Supabase and Railway accounts, the researcher PIN, test accounts): in the secrets document in the
+  Spark! Google Drive project folder: _[add link]_. Ask the BU Spark! team for access.
+- **Local development** needs no shared secrets: `npx supabase status` prints local keys, and the seed adds
+  `researcher@starlab.test` / `starlab-local`.
+
+Data collected by the platform (tables, export columns, privacy) is described in
+[dataset-documentation/README.md](dataset-documentation/README.md).
+
 ## Running the Whole Platform Locally
 
 Three parts run on your machine:
@@ -500,6 +532,10 @@ Things to keep in mind:
 
 ### Getting the results (CSV / data)
 
+> The researcher site's **Download CSV** uses its own, fuller layout (comments, recordings, gaze error); its columns
+> are listed in [dataset-documentation/README.md](dataset-documentation/README.md#exports). This section describes
+> the tablet's `RunResult` and the per-session `toCsv` helper.
+
 When a participant finishes, the tablet calls `submitRun(run)` with a `RunResult`. That JSON object is the raw data; store it as-is (e.g. one row in a `runs` table, or one document per run).
 
 ```jsonc
@@ -578,3 +614,52 @@ Fullscreen and keep-screen-awake only work over HTTPS (or `localhost`). To test 
 
 - connect over USB and use `chrome://inspect` → **Port forwarding** (`3000 → localhost:3000`), then open `localhost:3000/tablet` on the tablet, or
 - run `npx next dev --experimental-https -H 0.0.0.0` and open `https://<your-laptop-ip>:3000/tablet`.
+
+## Known issues
+
+- **The cloud Supabase project pauses when idle.** On the free plan, Supabase pauses a project after about a week
+  without use. The site then shows "Could not reach the server". Restore it from the Supabase dashboard (takes a few
+  minutes). A paid plan, or regular use, avoids this.
+- **"Watch recording" may not play in Safari.** Android tablets record WebM, which desktop Safari cannot play.
+  **Download recording** and open it in Chrome or VLC instead.
+- **Recordings are limited to 50 MB each** (`run-recordings` bucket). A long session with camera recording can go over
+  this; the upload is then rejected and the whole session stays queued on the tablet, failing on every retry. Raise
+  the bucket limit in Supabase Storage before running long recorded studies (the free plan caps files at 50 MB).
+- **Supabase's built-in email** sends only a few messages an hour. Connect lab or university SMTP before relying on
+  password-reset or confirmation emails.
+- **iPads are for demos only:** no fullscreen and no app pinning (use Guided Access); see Part 1.
+- **Eye tracking is approximate** (about a tenth of the screen) and depends on lighting and a steady tablet.
+- **Clearing Chrome's site data on a tablet** deletes sessions still waiting to upload and the downloaded videos.
+- **New migrations must reach the cloud before the code that uses them is deployed** (`npx supabase db push`), or the
+  live site breaks against the old schema.
+
+## Handoff notes for the next team
+
+### What exists now
+
+- **Researcher site** (`app/researcher/`): sign-in, invite-code sign-up, studies list (activate / deactivate,
+  duplicate, delete, tablet download counts), study builder (blocks, randomization with locks and groups, like and
+  dislike counts, comments, recording, eye tracking, block library), data page (CSV / ZIP / gaze exports, heatmap,
+  recordings, deleting runs).
+- **Tablet app** (`app/tablet/`, `app/components/`): background video downloads, swipe interface, like / dislike,
+  comments, surveys, recording, eye-tracking calibration, offline upload queue, device check.
+- **Database** (`supabase/migrations/`): schema, access rules and server functions. Start with
+  [docs/supabase-alignment.md](docs/supabase-alignment.md).
+
+### Where to start
+
+1. Run everything locally (see [Running the Whole Platform Locally](#running-the-whole-platform-locally)) and do the
+   end-to-end test: create a study, run it at `/tablet`, download the CSV.
+2. Read `app/types/study.types.ts` (the `Study` and `RunResult` contract between the two front ends), then
+   `app/tablet/TabletApp.tsx` and `app/researcher/_components/StudyBuilder.tsx`.
+3. Get access to the Supabase and Railway projects from BU Spark!, and confirm the cloud database is on the latest
+   migration (`npx supabase migration list`).
+
+### Next tasks (requested by the client, not built yet)
+
+- **Uploader metadata on videos:** a profile picture and name per video, like a real feed. Needs columns on `blocks`,
+  fields in the builder, and the overlay in `app/components/VideoSlide/`.
+- **Verification badge** next to the uploader name (to test the effect of verified accounts).
+- **In-page recording player** that works in every browser (or convert recordings to MP4).
+- **Faster first download:** compress or transcode videos on upload, so tablets download less.
+- **Move ownership** of the Railway and Supabase projects to BU Spark! accounts, if not done yet.
