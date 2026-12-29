@@ -66,13 +66,32 @@ describe('VideoSlide', () => {
     expect(screen.getByText('Dislike')).toBeInTheDocument();
   });
 
-  it('locks both buttons once a response is recorded', () => {
+  it('keeps both buttons usable after a response so the participant can switch', () => {
+    const onButton = jest.fn();
     render(
-      <VideoSlide src="/v.mp4" active display={display} controls={controls} response="Dislike" onButton={jest.fn()} />
+      <VideoSlide src="/v.mp4" active display={display} controls={controls} response="Dislike" onButton={onButton} />
     );
-    expect(screen.getByRole('button', { name: 'Dislike' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Like' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Dislike' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+    expect(onButton).toHaveBeenCalledWith('Like', expect.any(Number));
+  });
+
+  it("shows the video's counts instead of the words, adding the participant's like to a number", () => {
+    render(
+      <VideoSlide
+        src="/v.mp4"
+        active
+        display={display}
+        controls={controls}
+        response="Like"
+        likeCount={12_499}
+        dislikeCount="1.2K"
+        onButton={jest.fn()}
+      />
+    );
+    expect(screen.getByText('12.5K')).toBeInTheDocument();
+    expect(screen.getByText('1.2K')).toBeInTheDocument();
+    expect(screen.queryByText('Like')).not.toBeInTheDocument();
   });
 
   it('hides the buttons when the study turns them off', () => {
@@ -241,5 +260,82 @@ describe('VideoSlide', () => {
       />
     );
     expect(pause).toHaveBeenCalled();
+  });
+
+  it("counts the participant's own comments on the comments button", () => {
+    render(
+      <VideoSlide
+        src="/v.mp4"
+        active
+        display={display}
+        controls={{ ...controls, comments: true }}
+        comments={[{ author: 'sam', text: 'So good' }]}
+        writtenComments={['me too']}
+        response={null}
+        onButton={jest.fn()}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Comments (2)' })).toBeInTheDocument();
+  });
+
+  it('shows no comments button while comments are off for the study', () => {
+    render(
+      <VideoSlide src="/v.mp4" active display={display} controls={controls} response={null} onButton={jest.fn()} />
+    );
+    expect(screen.queryByRole('button', { name: /^Comments/ })).not.toBeInTheDocument();
+  });
+
+  it('opens and closes the comments panel, reporting both, without pausing the video', () => {
+    const onCommentsOpen = jest.fn();
+    const onCommentsClose = jest.fn();
+    const onPause = jest.fn();
+    render(
+      <VideoSlide
+        src="/v.mp4"
+        active
+        display={display}
+        // Comments show even when the like/dislike buttons are off.
+        controls={{ ...controls, responseButtons: false, comments: true }}
+        comments={[{ author: 'sam', text: 'So good', likes: 3 }]}
+        response={null}
+        onButton={jest.fn()}
+        onPause={onPause}
+        onCommentsOpen={onCommentsOpen}
+        onCommentsClose={onCommentsClose}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Like' })).not.toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Comments (1)' });
+    fireEvent.pointerDown(button, { timeStamp: 50 });
+    fireEvent.click(button);
+    expect(onCommentsOpen).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: '1 comment' })).toBeInTheDocument();
+    expect(screen.getByText('So good')).toBeInTheDocument();
+
+    // Tapping inside the panel neither closes it nor pauses the video.
+    fireEvent.click(screen.getByText('So good'));
+    expect(onPause).not.toHaveBeenCalled();
+    expect(onCommentsClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close comments' }));
+    expect(onCommentsClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onPause).not.toHaveBeenCalled();
+  });
+
+  it('closes the comments panel when the participant moves on', () => {
+    const props = {
+      src: '/v.mp4',
+      display,
+      controls: { ...controls, comments: true },
+      response: null,
+      onButton: jest.fn(),
+    };
+    const { rerender } = render(<VideoSlide {...props} active />);
+    fireEvent.click(screen.getByRole('button', { name: 'Comments (0)' }));
+    expect(screen.getByText('No comments yet')).toBeInTheDocument();
+    rerender(<VideoSlide {...props} active={false} />);
+    rerender(<VideoSlide {...props} active />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

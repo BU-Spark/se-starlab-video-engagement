@@ -24,6 +24,22 @@
   background: #b9c8e4;
 }
 
+.ready,
+.downloading {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.ready {
+  color: #267655;
+}
+
+.downloading {
+  color: #4c4653;
+}
+
 .deviceCheck {
   margin-top: 1rem;
   align-self: center;

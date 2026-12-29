@@ -52,6 +52,8 @@ export function ReelsViewport<T extends { id: string }>({
   // Arrow keys make desktop testing easier; tablets have no keyboard.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Arrow keys in the comment box move the cursor, not the session.
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable="true"]')) return;
       if (e.key === 'ArrowDown') onSwipe(NEXT_GESTURE, e.timeStamp);
       if (e.key === 'ArrowUp' && canSwipe(PREVIOUS_GESTURE)) onSwipe(PREVIOUS_GESTURE, e.timeStamp);
     };
@@ -75,19 +77,22 @@ export function ReelsViewport<T extends { id: string }>({
         }
       }}
     >
-      {visible.map(({ item, offset }) => (
-        <div
-          key={item.id}
-          className={styles.slide}
-          aria-hidden={offset !== 0}
-          style={{
-            transform: `translateY(calc(${offset * NEXT_SIDE * 100}% + ${dragY}px))`,
-            transition: dragging ? 'none' : undefined,
-          }}
-        >
-          {renderSlide(item, offset === 0)}
-        </div>
-      ))}
+      {/* The slides move inside this panel only; the screen around it (the background) stays still. */}
+      <div className={styles.panel}>
+        {visible.map(({ item, offset }) => (
+          <div
+            key={item.id}
+            className={styles.slide}
+            aria-hidden={offset !== 0}
+            style={{
+              transform: `translateY(calc(${offset * NEXT_SIDE * 100}% + ${dragY}px))`,
+              transition: dragging ? 'none' : undefined,
+            }}
+          >
+            {renderSlide(item, offset === 0)}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

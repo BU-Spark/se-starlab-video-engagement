@@ -3,13 +3,43 @@
   position: fixed;
   inset: 0;
   z-index: 1;
-  background: #000;
-  color: #fff;
+  --stone: #b9a68e;
+  --gold: #d9b46a;
+  --ink: #f8f2e7;
+  --shade: rgba(36, 28, 20, 0.55);
+  --outline: #6e5d4a;
+  background: #3a3027;
+  color: var(--ink);
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Times New Roman', Georgia, serif;
   overflow: hidden;
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * The College of Communication building behind every screen. Cover keeps it filling any screen size; the
+ * position keeps the lettering on the building in view on narrow portrait screens. The photo is small, so
+ * a light blur hides the upscaling, and the dark wash keeps the text on top readable.
+ */
+.root::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  background: url('/tablet/comm.jpeg') 22% center / cover no-repeat;
+  filter: blur(2px);
+}
+
+.root::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(30, 22, 14, 0.35), rgba(30, 22, 14, 0.6));
+}
+
+.frame {
+  z-index: 1;
 }
 
 /* Everything the participant sees. Fills the screen; the video slide draws its own 9:16 frame. */
@@ -32,7 +62,7 @@
   align-items: center;
   justify-content: center;
   border: none;
-  background: rgba(0, 0, 0, 0.85);
+  background: rgba(36, 28, 20, 0.85);
   cursor: pointer;
 }
 

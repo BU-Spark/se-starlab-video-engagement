@@ -7,7 +7,10 @@
  * an ISO string computed by the caller from the same instant.
  */
 
-import type { Block, BlockResult, LikeDislike } from '@/app/types';
+import type { Block, BlockResult, CommentLikeEvent, LikeDislike, WrittenComment } from '@/app/types';
+
+/** Longest comment a participant can post. */
+export const MAX_COMMENT_LENGTH = 500;
 
 interface CurrentViewing {
   blockId: string;
@@ -26,6 +29,14 @@ interface CurrentViewing {
   pausedMs: number;
   /** performance.now() of the pause in progress, if any */
   pausedAt: number | null;
+  /** ms from startedAt to the first opening of the comments panel */
+  commentTimeMs: number | null;
+  /** Open time of comment panel visits that already ended */
+  commentsOpenMs: number;
+  /** performance.now() when the comments panel now showing was opened, if any */
+  commentsOpenedAt: number | null;
+  commentLikes: CommentLikeEvent[];
+  writtenComments: WrittenComment[];
 }
 
 export interface RunnerState {
@@ -40,12 +51,17 @@ export type RunnerAction =
   | { type: 'start'; now: number; iso: string }
   | { type: 'next'; now: number; iso: string }
   | { type: 'previous'; now: number; iso: string }
-  | { type: 'button'; choice: LikeDislike; now: number }
+  /** The video's Like / Dislike is now `choice`; null = the participant took it back. */
+  | { type: 'button'; choice: LikeDislike | null; now: number }
   | { type: 'bubble'; option: string; now: number }
   // Video events carry the block id: a late media event must not land on the block shown after it.
   | { type: 'videoPlaying'; blockId: string; iso: string }
   | { type: 'pause'; blockId: string; now: number }
-  | { type: 'resume'; blockId: string; now: number };
+  | { type: 'resume'; blockId: string; now: number }
+  | { type: 'commentsOpen'; blockId: string; now: number }
+  | { type: 'commentsClose'; blockId: string; now: number }
+  | { type: 'commentLike'; blockId: string; comment: number; liked: boolean; own?: boolean; now: number }
+  | { type: 'commentWrite'; blockId: string; text: string; now: number };
 
 export function createRunnerState(blocks: Block[]): RunnerState {
   return { blocks, index: 0, current: null, rows: [], finished: false };
@@ -68,6 +84,11 @@ function beginViewing(block: Block, now: number, iso: string): CurrentViewing {
     pauseCount: 0,
     pausedMs: 0,
     pausedAt: null,
+    commentTimeMs: null,
+    commentsOpenMs: 0,
+    commentsOpenedAt: null,
+    commentLikes: [],
+    writtenComments: [],
   };
 }
 
@@ -93,6 +114,12 @@ function finishViewing(state: RunnerState, now: number, iso: string, swipedUp: 0
       pauseCount: current.pauseCount,
       // A pause still running when the participant swipes away counts up to that moment.
       pausedMs: current.pausedMs + (current.pausedAt === null ? 0 : Math.round(now - current.pausedAt)),
+      commentTimeMs: current.commentTimeMs,
+      // Likewise a comments panel still open counts up to the moment the participant leaves.
+      commentsOpenMs:
+        current.commentsOpenMs + (current.commentsOpenedAt === null ? 0 : Math.round(now - current.commentsOpenedAt)),
+      commentLikes: current.commentLikes,
+      writtenComments: current.writtenComments,
       startedAtIso: current.startedAtIso,
     },
   ];
@@ -134,14 +161,18 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
     }
 
     case 'button': {
-      // Video response buttons: only the first press counts and it cannot be switched.
-      if (!state.current || state.current.likeDislike !== null) return state;
+      // Video response buttons: the session decides the new choice (switching sides, or null when taken
+      // back). The data keeps the final choice with the time of the first tap in this viewing; a choice taken
+      // back has no time (the database requires both or neither).
+      if (!state.current) return state;
+      const { current } = state;
       return {
         ...state,
         current: {
-          ...state.current,
+          ...current,
           likeDislike: action.choice,
-          likeDislikeTimeMs: Math.round(action.now - state.current.startedAt),
+          likeDislikeTimeMs:
+            action.choice === null ? null : (current.likeDislikeTimeMs ?? Math.round(action.now - current.startedAt)),
         },
       };
     }
@@ -183,6 +214,52 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
           pausedAt: null,
         },
       };
+    }
+
+    case 'commentsOpen': {
+      const { current } = state;
+      if (!current || current.blockId !== action.blockId || current.commentsOpenedAt !== null) return state;
+      return {
+        ...state,
+        current: {
+          ...current,
+          commentTimeMs: current.commentTimeMs ?? Math.round(action.now - current.startedAt),
+          commentsOpenedAt: action.now,
+        },
+      };
+    }
+
+    case 'commentsClose': {
+      const { current } = state;
+      if (!current || current.blockId !== action.blockId || current.commentsOpenedAt === null) return state;
+      return {
+        ...state,
+        current: {
+          ...current,
+          commentsOpenMs: current.commentsOpenMs + Math.round(action.now - current.commentsOpenedAt),
+          commentsOpenedAt: null,
+        },
+      };
+    }
+
+    case 'commentLike': {
+      const { current } = state;
+      if (!current || current.blockId !== action.blockId) return state;
+      const like: CommentLikeEvent = {
+        comment: action.comment,
+        ...(action.own ? { own: true } : {}),
+        liked: action.liked,
+        timeMs: Math.round(action.now - current.startedAt),
+      };
+      return { ...state, current: { ...current, commentLikes: [...current.commentLikes, like] } };
+    }
+
+    case 'commentWrite': {
+      const { current } = state;
+      const text = action.text.trim().slice(0, MAX_COMMENT_LENGTH);
+      if (!current || current.blockId !== action.blockId || !text) return state;
+      const written = { text, timeMs: Math.round(action.now - current.startedAt) };
+      return { ...state, current: { ...current, writtenComments: [...current.writtenComments, written] } };
     }
 
     default:

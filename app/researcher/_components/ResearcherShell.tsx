@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import AccountMenu from './AccountMenu';
+import BrandMark from './BrandMark';
 import Icon from './Icon';
 import styles from './StudyBuilder.module.css';
 
@@ -19,11 +20,7 @@ export default function ResearcherShell({
   return (
     <div className={styles.workspace}>
       <header className={styles.topbar}>
-        <div className={styles.brand}>
-          <span className={styles.bu}>BU</span>
-          <span className={styles.brandDivider} />
-          <strong>STAR LAB</strong>
-        </div>
+        <BrandMark href="/researcher/studies" />
         <AccountMenu />
       </header>
       <nav className={styles.nav} aria-label="Researcher navigation">

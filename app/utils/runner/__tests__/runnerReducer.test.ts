@@ -26,16 +26,19 @@ describe('runnerReducer', () => {
     ]);
   });
 
-  it('records only the first video button press', () => {
+  it('keeps the final Like/Dislike with its first-tap time; a choice taken back has no time', () => {
     const state = run([
       { type: 'start', now: 0, iso },
       { type: 'next', now: 1000, iso },
       { type: 'button', choice: 'Dislike', now: 5200 },
       { type: 'button', choice: 'Like', now: 6000 },
       { type: 'next', now: 7000, iso },
+      { type: 'button', choice: 'Like', now: 7500 },
+      { type: 'button', choice: null, now: 7800 },
+      { type: 'next', now: 8000, iso },
     ]);
-    expect(state.rows[1]).toMatchObject({ likeDislike: 'Dislike', likeDislikeTimeMs: 4200 });
-    expect(state.rows[1]).toMatchObject({ surveyAnswer: null, surveyTimeMs: null });
+    expect(state.rows[1]).toMatchObject({ likeDislike: 'Like', likeDislikeTimeMs: 4200 });
+    expect(state.rows[2]).toMatchObject({ likeDislike: null, likeDislikeTimeMs: null });
   });
 
   it('lets survey answers switch but keeps the first-touch time', () => {
@@ -125,5 +128,52 @@ describe('runnerReducer', () => {
       { type: 'next', now: 4300, iso },
     ]);
     expect(state.rows[1]).toMatchObject({ pauseCount: 2, pausedMs: 900 });
+  });
+
+  it('records when the comments panel was first opened and how long it stayed open', () => {
+    const state = run([
+      { type: 'start', now: 0, iso },
+      { type: 'next', now: 1000, iso },
+      { type: 'commentsOpen', blockId: 'b2', now: 3000 },
+      { type: 'commentsOpen', blockId: 'b2', now: 3100 }, // already open
+      { type: 'commentsClose', blockId: 'b2', now: 5000 },
+      { type: 'commentsClose', blockId: 'b2', now: 5100 }, // not open
+      { type: 'commentsOpen', blockId: 'b2', now: 7000 }, // still open when leaving
+      { type: 'next', now: 7500, iso },
+    ]);
+    expect(state.rows[0]).toMatchObject({ commentTimeMs: null, commentsOpenMs: 0 });
+    expect(state.rows[1]).toMatchObject({ commentTimeMs: 2000, commentsOpenMs: 2500 });
+  });
+
+  it('records comment likes, unlikes and posted comments with their times', () => {
+    const state = run([
+      { type: 'start', now: 0, iso },
+      { type: 'next', now: 1000, iso },
+      { type: 'commentLike', blockId: 'b2', comment: 0, liked: true, now: 2000 },
+      { type: 'commentLike', blockId: 'b2', comment: 0, liked: false, now: 2500 },
+      { type: 'commentLike', blockId: 'b2', comment: 0, liked: true, own: true, now: 4500 },
+      { type: 'commentWrite', blockId: 'b2', text: '  so true  ', now: 4000 },
+      { type: 'commentWrite', blockId: 'b2', text: '   ', now: 4100 }, // blank: ignored
+      { type: 'commentLike', blockId: 'b1', comment: 1, liked: true, now: 4200 }, // not shown: ignored
+      { type: 'next', now: 5000, iso },
+    ]);
+    expect(state.rows[0]).toMatchObject({ commentLikes: [], writtenComments: [] });
+    expect(state.rows[1]).toMatchObject({
+      commentLikes: [
+        { comment: 0, liked: true, timeMs: 1000 },
+        { comment: 0, liked: false, timeMs: 1500 },
+        { comment: 0, own: true, liked: true, timeMs: 3500 },
+      ],
+      writtenComments: [{ text: 'so true', timeMs: 3000 }],
+    });
+  });
+
+  it('ignores comment events for a block that is no longer shown', () => {
+    const state = run([
+      { type: 'start', now: 0, iso },
+      { type: 'commentsOpen', blockId: 'b2', now: 100 },
+      { type: 'next', now: 1000, iso },
+    ]);
+    expect(state.rows[0]).toMatchObject({ commentTimeMs: null, commentsOpenMs: 0 });
   });
 });

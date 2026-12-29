@@ -4,9 +4,12 @@
  * Downloads every video and custom button icon in a study before the session starts,
  * so nothing is fetched over the network while a participant is swiping.
  * Each file is turned into an in-memory object URL; call releaseMedia() when the session ends.
+ * Files already kept on the tablet (mediaStore) are used without downloading, and new downloads are kept.
  */
 
+import { FACE_MODEL_URL } from '@/app/utils/gaze/constants';
 import type { Study } from '@/app/types';
+import { loadMedia, mediaKey, saveMedia } from './mediaStore';
 
 export interface PreloadProgress {
   loadedBytes: number;
@@ -26,10 +29,12 @@ export function collectMediaUrls(study: Study): string[] {
   const urls = study.blocks.flatMap((block) => (block.type === 'video' ? [block.videoUrl] : []));
   if (study.display.leftIcon) urls.push(study.display.leftIcon);
   if (study.display.rightIcon) urls.push(study.display.rightIcon);
+  // Eye tracking's face model is kept on the tablet like the videos, so a session never waits for it.
+  if (study.controls.eyeTracking) urls.push(FACE_MODEL_URL);
   return [...new Set(urls)];
 }
 
-async function downloadOnce(
+export async function downloadOnce(
   url: string,
   onBytes: (delta: number) => void,
   onTotal: (bytes: number) => void,
@@ -74,6 +79,16 @@ export async function preloadStudy(
   report();
 
   const loadWithRetry = async (url: string) => {
+    // Downloaded earlier, by the background sync or a previous session: no network needed.
+    const stored = await loadMedia(mediaKey(url)).catch(() => null);
+    if (stored) {
+      progress.loadedBytes += stored.size;
+      progress.totalBytes += stored.size;
+      media.set(url, URL.createObjectURL(stored));
+      progress.filesDone += 1;
+      report();
+      return;
+    }
     for (let attempt = 1; ; attempt++) {
       let attemptBytes = 0;
       let attemptTotal = 0;
@@ -92,6 +107,8 @@ export async function preloadStudy(
           controller.signal
         );
         if (controller.signal.aborted) return;
+        // Keeping the file is only a speed-up for the next session; a full store must not stop this one.
+        await saveMedia(mediaKey(url), blob).catch(() => undefined);
         media.set(url, URL.createObjectURL(blob));
         progress.filesDone += 1;
         report();

@@ -1,4 +1,5 @@
 import type { FormEventHandler, ReactNode } from 'react';
+import BrandMark from './BrandMark';
 import styles from './StudyBuilder.module.css';
 import auth from './LoginForm.module.css';
 
@@ -17,11 +18,7 @@ export default function AuthFrame({
   return (
     <div className={styles.workspace}>
       <header className={styles.topbar}>
-        <div className={styles.brand}>
-          <span className={styles.bu}>BU</span>
-          <span className={styles.brandDivider} />
-          <strong>STAR LAB</strong>
-        </div>
+        <BrandMark />
       </header>
       <main className={auth.page}>
         <form className={auth.card} onSubmit={onSubmit} noValidate>

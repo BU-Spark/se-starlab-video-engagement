@@ -7,22 +7,43 @@
   justify-content: center;
   gap: 1.5rem;
   padding: 2rem 1.5rem;
-  background: #000;
-  color: #fff;
+  background: transparent;
+  color: var(--ink, #fff);
   text-align: center;
   overflow-y: auto;
 }
 
+/* Same look as the panel the videos slide in (ReelsViewport.module.css). Auto margins centre it while
+   still letting a long study list scroll from the top. */
+.panel {
+  margin: auto 0;
+  width: 100%;
+  max-width: 34rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem 1.75rem;
+  border: 1px solid var(--outline, #6e5d4a);
+  border-radius: 1.25rem;
+  background: rgba(36, 28, 20, 0.82);
+  box-shadow: 0 12px 40px rgba(20, 14, 8, 0.55);
+  backdrop-filter: blur(4px);
+}
+
 .logo {
   font-size: 2.5rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #cc0000;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold, #d9b46a);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .title {
   font-size: 1.75rem;
-  font-weight: 700;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .body {
@@ -48,8 +69,8 @@
 }
 
 .primaryButton {
-  background: #fff;
-  color: #000;
+  background: var(--ink, #fff);
+  color: #3a3027;
 }
 
 .primaryButton:disabled {
@@ -59,13 +80,15 @@
 
 .secondaryButton {
   background: transparent;
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.5);
+  color: var(--ink, #fff);
+  border-color: var(--outline, rgba(255, 255, 255, 0.5));
+  background: var(--shade, transparent);
 }
 
 .message {
   font-size: 1.1rem;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--ink, #fff);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .error {

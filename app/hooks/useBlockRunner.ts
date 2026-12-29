@@ -24,7 +24,7 @@ function useBlockRunner(blocks: Block[]) {
     []
   );
   const pressButton = useCallback(
-    (choice: LikeDislike, at = performance.now()) => dispatch({ type: 'button', choice, now: at }),
+    (choice: LikeDislike | null, at = performance.now()) => dispatch({ type: 'button', choice, now: at }),
     []
   );
   const chooseBubble = useCallback(
@@ -45,6 +45,26 @@ function useBlockRunner(blocks: Block[]) {
     []
   );
 
+  const openComments = useCallback(
+    (blockId: string, at = performance.now()) => dispatch({ type: 'commentsOpen', blockId, now: at }),
+    []
+  );
+  const closeComments = useCallback(
+    (blockId: string, at = performance.now()) => dispatch({ type: 'commentsClose', blockId, now: at }),
+    []
+  );
+
+  const likeComment = useCallback(
+    (blockId: string, comment: number, liked: boolean, own = false, at = performance.now()) =>
+      dispatch({ type: 'commentLike', blockId, comment, liked, own, now: at }),
+    []
+  );
+  const writeComment = useCallback(
+    (blockId: string, text: string, at = performance.now()) =>
+      dispatch({ type: 'commentWrite', blockId, text, now: at }),
+    []
+  );
+
   return {
     state,
     start,
@@ -55,6 +75,10 @@ function useBlockRunner(blocks: Block[]) {
     videoPlaying,
     pauseVideo,
     resumeVideo,
+    openComments,
+    closeComments,
+    likeComment,
+    writeComment,
   };
 }
 

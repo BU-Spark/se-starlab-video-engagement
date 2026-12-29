@@ -8,8 +8,9 @@
  *   RunResult              ──toSubmitRunPayload──▶ submit_run(run jsonb)  (tablet writes)
  */
 
-import type { Block, BlockResult, RunResult, Study } from '@/app/types';
-import type { BlockRow, StudyRow, SubmitRunPayload } from '@/app/utils/supabase/database.types';
+import type { Block, BlockResult, RunResult, Study, VideoComment } from '@/app/types';
+import type { BlockRow, CommentJson, StudyRow, SubmitRunPayload } from '@/app/utils/supabase/database.types';
+import { parseCount } from '@/app/utils/counts';
 
 /**
  * Storage path → downloadable URL (signed for a private bucket). Every referenced path must be present:
@@ -23,8 +24,24 @@ function urlFor(urls: MediaUrls, path: string): string {
   return url;
 }
 
+function toComment(comment: CommentJson): VideoComment {
+  return {
+    author: comment.author ?? '',
+    text: comment.text ?? '',
+    ...(typeof comment.likes === 'number' || typeof comment.likes === 'string' ? { likes: comment.likes } : {}),
+  };
+}
+
 function toBlock(row: BlockRow, urls: MediaUrls): Block {
-  const base = { id: row.id, label: row.label, ...(row.random_group ? { randomGroup: row.random_group } : {}) };
+  const base = {
+    id: row.id,
+    label: row.label,
+    ...(row.random_group ? { randomGroup: row.random_group } : {}),
+    ...(row.random_group && row.shuffle_in_group ? { shuffleInGroup: true } : {}),
+    ...(row.locked ? { locked: true } : {}),
+  };
+  const likeCount = parseCount(row.like_count ?? '');
+  const dislikeCount = parseCount(row.dislike_count ?? '');
   switch (row.type) {
     case 'video': {
       if (!row.video_path) throw new Error(`Video block "${row.label}" has no video file.`);
@@ -35,6 +52,9 @@ function toBlock(row: BlockRow, urls: MediaUrls): Block {
         fileName: row.file_name || row.video_path.split('/').pop() || row.label,
         ...(row.title ? { title: row.title } : {}),
         ...(row.description ? { description: row.description } : {}),
+        ...(row.comments?.length ? { comments: row.comments.map(toComment) } : {}),
+        ...(likeCount != null ? { likeCount } : {}),
+        ...(dislikeCount != null ? { dislikeCount } : {}),
       };
     }
     case 'survey':
@@ -68,6 +88,8 @@ export function rowsToStudy(study: StudyRow, blocks: BlockRow[], urls: MediaUrls
       swipeUp: study.allow_swipe_back,
       responseButtons: study.show_response_buttons,
       pausing: study.allow_pausing,
+      comments: study.show_comments ?? false,
+      eyeTracking: study.eye_tracking ?? false,
       audioRecord: study.audio_record ?? false,
       cameraRecord: study.camera_record ?? false,
     },
@@ -93,6 +115,20 @@ function toView(row: BlockResult): SubmitRunPayload['views'][number] {
     video_end_at: row.videoEndAtIso,
     pause_count: row.pauseCount,
     paused_ms: Math.round(row.pausedMs),
+    comment_time_ms: ms(row.commentTimeMs),
+    comments_open_ms: Math.round(row.commentsOpenMs),
+    comment_likes: row.commentLikes?.length
+      ? row.commentLikes.map((like) => ({
+          comment_number: like.comment + 1,
+          ...(like.own ? { own: true } : {}),
+          liked: like.liked,
+          time_ms: like.timeMs,
+        }))
+      : null,
+    written_comments: row.writtenComments?.length
+      ? row.writtenComments.map((written) => ({ text: written.text, time_ms: written.timeMs }))
+      : null,
+    gaze: row.gaze?.length ? row.gaze : null,
   };
 }
 
@@ -113,6 +149,7 @@ export function toSubmitRunPayload(
     completed_at: run.completedAtIso || null,
     recording_path: recordingPath,
     recording_started_at: recordingPath && run.recording ? run.recording.startedAtIso : null,
+    gaze_error: run.gazeError ?? null,
     views: run.rows.map(toView),
   };
 }

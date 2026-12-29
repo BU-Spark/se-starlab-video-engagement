@@ -25,6 +25,13 @@ export interface StudyControlSettings {
   responseButtons: boolean;
   /** Allow tapping a video to pause/resume */
   pausing: boolean;
+  /** Show a comments button beside each video that opens the video's `comments`. Omitted counts as off. */
+  comments?: boolean;
+  /**
+   * Calibrate the participant's eyes with the front camera before the first block, then record where on
+   * each video they look (gaze points only; no camera images are kept). Omitted counts as off.
+   */
+  eyeTracking?: boolean;
   /** Record the microphone for the whole session (uploaded with the run) */
   audioRecord: boolean;
   /** Record the front camera for the whole session (one file with the audio when both are on) */
@@ -36,15 +43,27 @@ interface BaseBlock {
   /** Name used in the data output, e.g. "instruction1" */
   label: string;
   /**
-   * Advanced randomization: blocks sharing a randomGroup are shuffled among themselves
-   * while every other block keeps its position.
+   * Advanced randomization: blocks sharing a randomGroup form a group; the groups trade places as whole
+   * units (their inside order is kept) while every block without a group keeps its position.
    */
   randomGroup?: string;
+  /** With a randomGroup: the blocks inside that group are also shuffled (true on any block turns it on for the group). */
+  shuffleInGroup?: boolean;
+  /** With `randomized`, a locked block keeps its position and only the unlocked blocks are shuffled. */
+  locked?: boolean;
 }
 
 export interface InstructionsBlock extends BaseBlock {
   type: 'instructions';
   text: string;
+}
+
+/** A comment the researcher wrote for a video; shown read-only in the comments panel */
+export interface VideoComment {
+  author: string;
+  text: string;
+  /** Like count shown next to the comment: a number, or a short form such as "1.2K" (app/utils/counts.ts); omit to hide */
+  likes?: number | string;
 }
 
 export interface VideoBlock extends BaseBlock {
@@ -58,6 +77,12 @@ export interface VideoBlock extends BaseBlock {
   title?: string;
   /** Longer caption text under the title. Line breaks are kept; long text is clamped to a few lines. */
   description?: string;
+  /** Listed in the comments panel when the study shows comments; omit or empty for "No comments yet" */
+  comments?: VideoComment[];
+  /** Count shown under the Like button instead of the word "Like" (see app/utils/counts.ts); omit for the word */
+  likeCount?: number | string;
+  /** Count shown under the Dislike button instead of the word "Dislike"; omit for the word */
+  dislikeCount?: number | string;
 }
 
 export interface SurveyBlock extends BaseBlock {
@@ -71,7 +96,7 @@ export type Block = InstructionsBlock | VideoBlock | SurveyBlock;
 export interface Study {
   id: string;
   name: string;
-  /** Shuffle all blocks. When off, randomGroup (if set) still shuffles within groups. */
+  /** Shuffle all blocks (except locked ones). When off, blocks with a randomGroup are shuffled group by group. */
   randomized: boolean;
   display: StudyDisplaySettings;
   controls: StudyControlSettings;
@@ -111,7 +136,44 @@ export interface BlockResult {
   pauseCount: number;
   /** Total ms the video stayed paused by those taps */
   pausedMs: number;
+  /** Milliseconds from block start to the first opening of the comments panel; null if never opened */
+  commentTimeMs: number | null;
+  /** Total ms the comments panel stayed open during this viewing */
+  commentsOpenMs: number;
+  /** Likes and unlikes of researcher-written comments during this viewing, in the order they happened */
+  commentLikes?: CommentLikeEvent[];
+  /** Comments the participant posted during this viewing. Only they see them, for the rest of their session. */
+  writtenComments?: WrittenComment[];
+  /**
+   * Video blocks with eye tracking: where on the video picture the participant looked, as
+   * [ms since block start, video position ms, x, y] with x, y 0–1 from the picture's top-left corner.
+   */
+  gaze?: GazeSample[];
   startedAtIso: string;
+}
+
+export type GazeSample = [tMs: number, videoMs: number, x: number, y: number];
+
+/** The participant tapped the heart on a researcher-written comment. */
+export interface CommentLikeEvent {
+  /**
+   * Position of the comment (0 = first): in the video block's comments, or with `own`, in the comments the
+   * participant posted on this video during the session
+   */
+  comment: number;
+  /** The participant liked one of their own comments */
+  own?: boolean;
+  /** true = liked, false = took the like back */
+  liked: boolean;
+  /** Milliseconds from block start to the tap */
+  timeMs: number;
+}
+
+/** A comment the participant posted on a video. */
+export interface WrittenComment {
+  text: string;
+  /** Milliseconds from block start to posting it */
+  timeMs: number;
 }
 
 /** The session's audio/camera recording; the file itself is kept on the tablet until it is uploaded. */
@@ -132,4 +194,6 @@ export interface RunResult {
   rows: BlockResult[];
   /** Present when the study records audio or camera and the recorder ran */
   recording?: RunRecording;
+  /** Eye tracking calibration check: mean miss in screen widths. Absent when the run had no eye tracking. */
+  gazeError?: number;
 }

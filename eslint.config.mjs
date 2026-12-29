@@ -19,7 +19,18 @@ const compat = new FlatCompat({
 const config = [
   {
     // Global ignores
-    ignores: ['.next/*', 'node_modules/', 'coverage/', 'dist/', 'next-env.d.ts'],
+    // Generated: public/mediapipe is the eye-tracking runtime copied from node_modules (scripts/copy-mediapipe.mjs);
+    // playwright-report and test-results are browser-test output.
+    ignores: [
+      '.next/*',
+      'node_modules/',
+      'coverage/',
+      'dist/',
+      'next-env.d.ts',
+      'public/mediapipe/',
+      'playwright-report/',
+      'test-results/',
+    ],
   },
   {
     // General file settings

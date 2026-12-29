@@ -8,7 +8,7 @@
 
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { FORGOT_PATH, HOME_PATH, LOGIN_PATH, PUBLIC_PATHS } from '@/app/researcher/_components/auth';
+import { FORGOT_PATH, HOME_PATH, LOGIN_PATH, PUBLIC_PATHS, SIGNUP_PATH } from '@/app/researcher/_components/auth';
 
 export async function middleware(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -37,7 +37,7 @@ export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // The reset page stays open either way: a reset link signs the browser in only once the page has loaded.
   const isPublic = PUBLIC_PATHS.includes(pathname);
-  const signedOutOnly = pathname === LOGIN_PATH || pathname === FORGOT_PATH;
+  const signedOutOnly = pathname === LOGIN_PATH || pathname === FORGOT_PATH || pathname === SIGNUP_PATH;
 
   if (!user && !isPublic) {
     const login = request.nextUrl.clone();
